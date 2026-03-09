@@ -1,0 +1,749 @@
+/* ZX Spectrum Emulator - Style Sheet */
+
+:root {
+    --zx-black: #000000;
+    --zx-blue: #0000CD;
+    --zx-red: #CD0000;
+    --zx-magenta: #CD00CD;
+    --zx-green: #00CD00;
+    --zx-cyan: #00CDCD;
+    --zx-yellow: #CDCD00;
+    --zx-white: #CDCDCD;
+    --zx-bright-blue: #0000FF;
+    --zx-bright-red: #FF0000;
+    --zx-bright-magenta: #FF00FF;
+    --zx-bright-green: #00FF00;
+    --zx-bright-cyan: #00FFFF;
+    --zx-bright-yellow: #FFFF00;
+    --zx-bright-white: #FFFFFF;
+    --bg-dark: #1a1a2e;
+    --bg-medium: #16213e;
+    --bg-light: #0f3460;
+    --accent: #e94560;
+    --text-main: #eaeaea;
+    --text-dim: #8888aa;
+    --border-color: #444466;
+    --key-bg: #2a2a4a;
+    --key-bg-hover: #3a3a6a;
+    --key-active: #e94560;
+    --tape-bg: #1a1a2e;
+    --button-bg: #2d2d5a;
+    --button-hover: #3d3d7a;
+}
+
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+body {
+    background-color: var(--bg-dark);
+    color: var(--text-main);
+    font-family: 'Courier New', Courier, monospace;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    overflow-x: hidden;
+}
+
+/* ============================================================
+   HEADER
+   ============================================================ */
+header {
+    width: 100%;
+    background: #ffffff;
+    padding: 10px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 2px solid #cccccc;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.15);
+}
+
+#header-logo {
+    height: 48px;
+    width: auto;
+    display: block;
+}
+
+.header-controls {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+}
+
+.header-btn {
+    background: #f0f0f0;
+    color: #222222;
+    border: 1px solid #bbbbbb;
+    padding: 6px 14px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 0.8rem;
+    transition: all 0.2s;
+}
+
+.header-btn:hover {
+    background: #e0e0e0;
+    border-color: #888888;
+    color: #000000;
+}
+
+.fps-display {
+    font-size: 0.75rem;
+    color: #555555;
+    padding: 4px 8px;
+    background: rgba(0,0,0,0.06);
+    border-radius: 4px;
+    border: 1px solid var(--border-color);
+}
+
+/* ============================================================
+   MAIN LAYOUT
+   ============================================================ */
+main {
+    width: 100%;
+    max-width: 1200px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    align-items: center;
+}
+
+/* ============================================================
+   SCREEN SECTION — televisore con canvas sovrapposto
+   ============================================================ */
+.screen-section {
+    display: flex;
+    justify-content: flex-start;
+    width: 100%;
+    max-width: 1140px;  /* stesso del bottom-section per allineare il bordo sinistro */
+}
+
+/* Contenitore TV: posiziona canvas e overlay relativamente all'immagine */
+#tv-container {
+    position: relative;
+    display: inline-block;
+    width: 100%;
+    max-width: calc(100% - 276px);  /* 260px tape + 16px gap — allineato alla colonna tastiera */
+    filter: drop-shadow(0 8px 32px rgba(0,0,0,0.85));
+}
+
+#tv-img {
+    display: block;
+    width: 100%;
+    height: auto;
+}
+
+/* Canvas ZX Spectrum sovrapposto allo schermo nero del TV.
+   Percentuali calcolate dall'analisi pixel dell'immagine 1518x1056:
+     left=127/1518=8.37%  top=145/1056=13.73%
+     width=1002/1518=66.01%  height=749/1056=70.93%  */
+#spectrum-screen {
+    position: absolute;
+    left:   8.37%;
+    top:    13.73%;
+    width:  66.01%;
+    height: 70.93%;
+    display: block;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+    cursor: default;
+}
+
+/* ROM loading overlay — sovrapposto allo schermo TV */
+#rom-overlay {
+    display: none;
+    position: absolute;
+    left:   8.37%;
+    top:    13.73%;
+    width:  66.01%;
+    height: 70.93%;
+    background: rgba(0,0,0,0.93);
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 16px;
+    text-align: center;
+    z-index: 100;
+    overflow: hidden;
+}
+
+#rom-overlay.visible {
+    display: flex;
+}
+
+#rom-overlay h2 {
+    color: var(--accent);
+    font-size: 1.2rem;
+    margin-bottom: 8px;
+}
+
+#rom-overlay p {
+    color: var(--text-dim);
+    font-size: 0.85rem;
+    line-height: 1.6;
+    max-width: 480px;
+}
+
+.rom-instructions {
+    background: rgba(255,255,255,0.05);
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    padding: 16px;
+    font-size: 0.8rem;
+    text-align: left;
+    max-width: 500px;
+    line-height: 1.8;
+}
+
+.rom-instructions code {
+    color: var(--zx-bright-cyan);
+    background: rgba(0,0,0,0.3);
+    padding: 2px 6px;
+    border-radius: 3px;
+}
+
+.rom-drop-zone {
+    border: 2px dashed var(--border-color);
+    border-radius: 8px;
+    padding: 24px 48px;
+    cursor: pointer;
+    transition: all 0.3s;
+    text-align: center;
+}
+
+.rom-drop-zone:hover, .rom-drop-zone.drag-over {
+    border-color: var(--accent);
+    background: rgba(233, 69, 96, 0.1);
+}
+
+.rom-drop-zone p {
+    color: var(--text-main);
+    font-size: 0.9rem;
+}
+
+.rom-drop-zone small {
+    color: var(--text-dim);
+    font-size: 0.75rem;
+}
+
+/* ============================================================
+   BOTTOM SECTION (Keyboard + Tape)
+   ============================================================ */
+.bottom-section {
+    display: flex;
+    gap: 16px;
+    width: 100%;
+    max-width: 1140px;
+    align-items: flex-start;
+}
+
+/* ============================================================
+   KEYBOARD SECTION — immagine reale ZX Spectrum con overlay
+   ============================================================ */
+.keyboard-section {
+    flex: 1;
+    min-width: 0;
+}
+
+#spectrum-keyboard-wrap {
+    position: relative;
+    display: block;
+    width: 100%;
+    border-radius: 8px;
+    overflow: hidden;
+    box-shadow: 0 4px 24px rgba(0,0,0,0.7);
+    user-select: none;
+}
+
+#spectrum-kb-img {
+    width: 100%;
+    height: auto;
+    display: block;
+}
+
+#key-overlay {
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    pointer-events: none;
+}
+
+/* Singolo tasto overlay */
+.kover {
+    position: absolute;
+    cursor: pointer;
+    pointer-events: all;
+    border-radius: 3px;
+    transition: background 0.08s, box-shadow 0.08s;
+}
+
+.kover:hover {
+    background: rgba(255, 255, 255, 0.15);
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,0.35);
+}
+
+.kover.kpressed {
+    background: rgba(255, 220, 40, 0.45);
+    box-shadow: inset 0 0 0 2px rgba(255,220,40,0.9);
+}
+
+.kover.kmod-active {
+    background: rgba(255, 80, 30, 0.38);
+    box-shadow: inset 0 0 0 2px rgba(255,100,40,0.85);
+}
+
+/* Indicatore modificatori CS/SS */
+#modifier-indicator {
+    position: absolute;
+    top: 1.5%;
+    right: 1%;
+    display: flex;
+    gap: 6px;
+    pointer-events: none;
+    z-index: 10;
+}
+
+.mod-badge {
+    background: rgba(0,0,0,0.65);
+    color: #666;
+    border: 1px solid #444;
+    border-radius: 4px;
+    padding: 2px 7px;
+    font-size: 0.65rem;
+    font-weight: bold;
+    letter-spacing: 1px;
+    transition: all 0.15s;
+}
+
+.mod-badge.active {
+    background: rgba(220, 60, 20, 0.85);
+    color: #fff;
+    border-color: #ff6030;
+    box-shadow: 0 0 8px rgba(220,60,20,0.7);
+}
+
+/* ============================================================
+   TAPE / CASSETTE PLAYER
+   ============================================================ */
+.tape-section {
+    width: 260px;
+    flex-shrink: 0;
+}
+
+/* ---- Tape: image-based layout ---- */
+#tape-wrap {
+    position: relative;
+    display: block;
+    width: 100%;
+    user-select: none;
+}
+
+#tape-img {
+    display: block;
+    width: 100%;
+    height: auto;
+}
+
+/* Nome file — (100,490)-(577,530) su 666x1125 */
+#tape-display-name {
+    position: absolute;
+    left: 15.0%; top: 43.6%; width: 71.6%; height: 3.6%;
+    background: #ffffff;
+    color: #000000;
+    font-size: 0.6rem;
+    font-family: 'Courier New', monospace;
+    display: flex;
+    align-items: center;
+    padding: 0 4px;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    pointer-events: none;
+}
+
+/* Barra avanzamento — (178,779)-(636,802) su 666x1125 */
+#tape-progress-track {
+    position: absolute;
+    left: 26.7%; top: 69.2%; width: 68.8%; height: 2.0%;
+    background: rgba(0,0,0,0.25);
+    overflow: hidden;
+}
+
+#tape-progress-fill {
+    height: 100%;
+    width: 0%;
+    background: #00cc44;
+    transition: width 0.2s ease;
+}
+
+/* Bottoni overlay trasparenti */
+.tape-btn-over {
+    position: absolute;
+    background: transparent;
+    border: none;
+    padding: 0;
+    cursor: pointer;
+    border-radius: 4px;
+    transition: background 0.15s;
+}
+
+.tape-btn-over:hover:not(:disabled) {
+    background: rgba(255,255,255,0.18);
+}
+
+.tape-btn-over:disabled {
+    cursor: not-allowed;
+    opacity: 0.35;
+}
+
+.tape-btn-over.active {
+    background: rgba(0, 220, 80, 0.22);
+}
+
+/* Posizioni pulsanti (px su 666x1125 → %) */
+#btn-tape-rewind { left: 23.4%; top: 75.7%; width: 13.5%; height: 12.9%; }
+#btn-tape-play   { left: 37.7%; top: 75.7%; width: 12.3%; height: 12.9%; }
+#btn-tape-stop   { left: 64.4%; top: 75.7%; width: 12.9%; height: 12.9%; }
+#btn-tape-eject  { left: 78.1%; top: 75.7%; width: 13.2%; height: 12.9%; cursor: pointer; }
+
+/* Info sotto l'immagine */
+.block-info {
+    font-size: 0.6rem;
+    color: var(--zx-bright-cyan);
+    text-align: center;
+    padding: 2px 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.tape-status {
+    font-size: 0.6rem;
+    color: var(--text-dim);
+    text-align: center;
+    min-height: 1.2em;
+}
+
+.tape-status.error   { color: var(--accent); }
+.tape-status.success { color: var(--zx-bright-green); }
+
+/* ============================================================
+   ROM LOAD BUTTON
+   ============================================================ */
+.rom-load-area {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: center;
+}
+
+.rom-load-btn {
+    background: linear-gradient(135deg, #3a1a2a, #1a0d1a);
+    color: var(--accent);
+    border: 1px dashed var(--accent);
+    padding: 8px 16px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 0.8rem;
+    transition: all 0.2s;
+    letter-spacing: 1px;
+}
+
+.rom-load-btn:hover {
+    background: rgba(233, 69, 96, 0.2);
+    box-shadow: 0 0 10px rgba(233, 69, 96, 0.3);
+}
+
+#rom-file-input {
+    display: none;
+}
+
+/* ============================================================
+   FOOTER
+   ============================================================ */
+footer {
+    width: 100%;
+    padding: 10px 20px;
+    background: var(--bg-medium);
+    border-top: 1px solid var(--border-color);
+    text-align: center;
+    font-size: 0.65rem;
+    color: var(--text-dim);
+}
+
+footer a {
+    color: var(--zx-bright-cyan);
+    text-decoration: none;
+}
+
+/* ============================================================
+   RESPONSIVE
+   ============================================================ */
+@media (max-width: 960px) {
+    #tv-container {
+        max-width: 100%;
+    }
+
+    .bottom-section {
+        flex-direction: column;
+        align-items: center;
+    }
+
+    .tape-section {
+        width: 100%;
+        max-width: 640px;
+    }
+
+    .keyboard-container {
+        overflow-x: auto;
+    }
+}
+
+@media (max-width: 640px) {
+    #tv-container {
+        max-width: 100%;
+    }
+
+    .key {
+        min-width: 32px;
+        height: 44px;
+    }
+
+    .key-main {
+        font-size: 0.7rem;
+    }
+
+    .key-sub-top, .key-sub-bottom {
+        font-size: 0.38rem;
+    }
+
+    .key-wide {
+        min-width: 52px;
+    }
+
+    .key-space {
+        min-width: 120px;
+    }
+}
+
+/* ============================================================
+   STATUS BAR
+   ============================================================ */
+.status-bar {
+    display: flex;
+    gap: 16px;
+    font-size: 0.7rem;
+    color: var(--text-dim);
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: center;
+    margin-top: 4px;
+}
+
+.status-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.status-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #444;
+}
+
+.status-dot.green { background: var(--zx-bright-green); box-shadow: 0 0 6px var(--zx-bright-green); }
+.status-dot.red { background: var(--accent); box-shadow: 0 0 6px var(--accent); }
+.status-dot.yellow { background: var(--zx-bright-yellow); box-shadow: 0 0 6px var(--zx-bright-yellow); }
+.status-dot.blue { background: var(--zx-bright-cyan); box-shadow: 0 0 6px var(--zx-bright-cyan); }
+
+/* ============================================================
+   KEYBOARD MAPPING MODAL
+   ============================================================ */
+#keymap-modal {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.72);
+    z-index: 2000;
+    align-items: center;
+    justify-content: center;
+}
+#keymap-modal.open { display: flex; }
+
+#keymap-dialog {
+    background: #1a1a2e;
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    width: 580px;
+    max-width: 96vw;
+    max-height: 88vh;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 24px 64px rgba(0,0,0,0.85);
+}
+
+#keymap-header {
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--border-color);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 1rem;
+    font-weight: bold;
+    color: var(--accent);
+    flex-shrink: 0;
+}
+#keymap-close-x {
+    background: transparent;
+    border: none;
+    color: var(--text-dim);
+    font-size: 1.2rem;
+    cursor: pointer;
+    padding: 2px 6px;
+    border-radius: 4px;
+    line-height: 1;
+}
+#keymap-close-x:hover { color: var(--accent); }
+
+#keymap-hint {
+    padding: 10px 20px;
+    font-size: 0.77rem;
+    color: var(--text-dim);
+    border-bottom: 1px solid #222244;
+    flex-shrink: 0;
+    line-height: 1.5;
+}
+#keymap-hint kbd {
+    background: #2a2a3a;
+    border: 1px solid #555;
+    border-radius: 3px;
+    padding: 1px 5px;
+    font-size: 0.73rem;
+    font-family: inherit;
+}
+
+#keymap-table-wrap {
+    overflow-y: auto;
+    flex: 1;
+    padding: 0 20px;
+}
+
+#keymap-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.82rem;
+}
+#keymap-table th {
+    position: sticky;
+    top: 0;
+    background: #1a1a2e;
+    padding: 8px 6px;
+    text-align: left;
+    color: var(--text-dim);
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    border-bottom: 2px solid var(--border-color);
+}
+#keymap-table td {
+    padding: 5px 6px;
+    border-bottom: 1px solid #1e1e38;
+    vertical-align: middle;
+}
+tr.km-row-sep td {
+    background: #111128;
+    color: #444466;
+    font-size: 0.62rem;
+    text-transform: uppercase;
+    letter-spacing: 3px;
+    padding: 6px 6px 4px;
+    pointer-events: none;
+}
+
+.km-zx {
+    font-weight: bold;
+    color: #aaaaee;
+    min-width: 90px;
+}
+
+.km-key-btn {
+    background: #252540;
+    color: var(--text-main);
+    border: 1px solid var(--border-color);
+    border-radius: 4px;
+    padding: 4px 10px;
+    cursor: pointer;
+    font-family: 'Courier New', monospace;
+    font-size: 0.78rem;
+    min-width: 130px;
+    text-align: center;
+    transition: border-color 0.15s, background 0.15s;
+}
+.km-key-btn:hover { border-color: var(--accent); background: #333355; }
+.km-key-btn.km-mapped { border-color: #009944; color: #00cc66; }
+.km-key-btn.km-waiting {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: #2a1020;
+    animation: km-pulse 0.9s ease-in-out infinite;
+}
+@keyframes km-pulse {
+    0%,100% { opacity: 1; }
+    50%      { opacity: 0.55; }
+}
+
+.km-clear-btn {
+    background: transparent;
+    border: none;
+    color: #555577;
+    cursor: pointer;
+    font-size: 0.85rem;
+    padding: 3px 8px;
+    border-radius: 3px;
+    transition: color 0.15s, background 0.15s;
+}
+.km-clear-btn:hover { color: var(--accent); background: rgba(233,69,96,0.12); }
+
+#keymap-footer {
+    padding: 12px 20px;
+    border-top: 1px solid var(--border-color);
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    flex-shrink: 0;
+}
+#keymap-reset-btn {
+    background: transparent;
+    color: var(--text-dim);
+    border: 1px solid var(--border-color);
+    padding: 6px 14px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 0.78rem;
+    transition: all 0.2s;
+}
+#keymap-reset-btn:hover { border-color: var(--accent); color: var(--accent); }
+#keymap-close-btn {
+    background: var(--button-bg);
+    color: var(--text-main);
+    border: 1px solid var(--border-color);
+    padding: 6px 18px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 0.78rem;
+    transition: all 0.2s;
+}
+#keymap-close-btn:hover { background: var(--button-hover); border-color: var(--accent); }

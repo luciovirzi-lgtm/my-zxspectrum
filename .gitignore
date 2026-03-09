@@ -1,0 +1,8 @@
+# ROM originale Amstrad — non ridistribuibile
+rom/
+
+# File temporanei e di sistema
+*.log
+.DS_Store
+Thumbs.db
+*:Zone.Identifier

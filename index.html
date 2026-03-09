@@ -1,0 +1,792 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ZX Spectrum 48K Emulator</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<header>
+    <img src="images/logozxspectrum.png" id="header-logo" alt="ZX Spectrum 48K">
+    <div class="header-controls">
+        <span class="fps-display" id="fps-counter">FPS: --</span>
+        <button class="header-btn" id="btn-keymap">&#9000; Keyboard Mapping</button>
+        <button class="header-btn" id="btn-reset">&#9654; RESET</button>
+        <button class="header-btn" id="btn-nmi">NMI</button>
+        <label class="header-btn" for="rom-file-input" id="btn-load-rom">&#128190; CARICA ROM</label>
+        <input type="file" id="rom-file-input" accept=".rom,.bin">
+    </div>
+</header>
+
+<main>
+    <!-- Screen — televisore con canvas sovrapposto allo schermo nero -->
+    <section class="screen-section">
+        <div id="tv-container">
+            <img src="images/televisore.png" id="tv-img" alt="Televisore">
+
+            <!-- Canvas ZX Spectrum posizionato sullo schermo nero del televisore.
+                 Coordinate ricavate da analisi pixel dell'immagine (1518x1056):
+                 schermo nero: left=128px (8.43%), top=146px (13.83%),
+                               width=1000px (65.88%), height=748px (70.83%) -->
+            <canvas id="spectrum-screen"></canvas>
+
+            <!-- ROM not found overlay (sovrapposto allo schermo TV) -->
+            <div id="rom-overlay" class="visible">
+                <h2>&#128190; ROM Non Trovata</h2>
+                <p>
+                    Il ZX Spectrum 48K richiede la ROM originale (16384 byte).<br>
+                    La ROM originale è stata rilasciata da Amstrad per uso non commerciale.
+                </p>
+                <div class="rom-instructions">
+                    <strong style="color: #eee;">Come caricare la ROM:</strong><br><br>
+                    <strong>Opzione 1:</strong> Copia il file <code>48.rom</code> nella cartella <code>rom/</code> del progetto e ricarica la pagina.<br><br>
+                    <strong>Opzione 2:</strong> Trascina il file ROM qui sotto o clicca "Scegli ROM".
+                </div>
+                <div class="rom-drop-zone" id="rom-drop-zone">
+                    <p>&#128229; Trascina qui il file ROM</p>
+                    <small>48.rom / spectrum48.rom (16384 bytes)</small>
+                    <br><br>
+                    <label style="cursor:pointer;">
+                        <span class="rom-load-btn">&#128190; Scegli file ROM...</span>
+                        <input type="file" id="rom-file-input-overlay" accept=".rom,.bin" style="display:none">
+                    </label>
+                </div>
+                <button class="header-btn" id="btn-use-stub" style="margin-top:8px; opacity:0.7;">
+                    &#9888; Avvia senza ROM (emulazione parziale)
+                </button>
+            </div>
+        </div>
+    </section>
+
+    <!-- Status bar -->
+    <div class="status-bar">
+        <div class="status-item">
+            <div class="status-dot" id="status-cpu" title="CPU"></div>
+            <span id="status-cpu-text">CPU: Fermata</span>
+        </div>
+        <div class="status-item">
+            <div class="status-dot" id="status-rom" title="ROM"></div>
+            <span id="status-rom-text">ROM: Non caricata</span>
+        </div>
+        <div class="status-item">
+            <div class="status-dot" id="status-tape" title="Cassette"></div>
+            <span id="status-tape-text">Nastro: --</span>
+        </div>
+        <div class="status-item">
+            <div class="status-dot" id="status-audio" title="Audio"></div>
+            <span>Audio: Web Audio</span>
+        </div>
+    </div>
+
+    <!-- Bottom: Keyboard + Tape Player -->
+    <div class="bottom-section">
+
+        <!-- ZX Spectrum Keyboard (immagine reale con overlay tasti) -->
+        <section class="keyboard-section">
+            <div id="spectrum-keyboard-wrap">
+                <img src="images/zxspectrum.png" id="spectrum-kb-img" alt="ZX Spectrum 48K">
+                <div id="key-overlay"></div>
+                <div id="modifier-indicator">
+                    <span id="mod-cs" class="mod-badge" title="Caps Shift attivo (sticky)">CS</span>
+                    <span id="mod-ss" class="mod-badge" title="Symbol Shift attivo (sticky)">SS</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- Cassette Player -->
+        <section class="tape-section">
+            <div id="tape-wrap">
+                <img src="images/registratore.png" id="tape-img" alt="Registratore">
+
+                <!-- Nome file — rettangolo bianco (100,490)-(577,530) -->
+                <div id="tape-display-name">-- Nessun nastro --</div>
+
+                <!-- Barra avanzamento — rettangolo (178,779)-(636,802) -->
+                <div id="tape-progress-track">
+                    <div id="tape-progress-fill"></div>
+                </div>
+
+                <!-- Bottoni overlay -->
+                <button id="btn-tape-rewind" class="tape-btn-over" title="Riavvolgi" disabled></button>
+                <button id="btn-tape-play"   class="tape-btn-over" title="Play"      disabled></button>
+                <button id="btn-tape-stop"   class="tape-btn-over" title="Stop"      disabled></button>
+                <label  id="btn-tape-eject"  class="tape-btn-over" for="tap-file-input" title="Carica file .TAP"></label>
+                <input type="file" id="tap-file-input" accept=".tap,.TAP" style="display:none">
+
+                <!-- Elementi nascosti richiesti dal JS -->
+                <span id="tape-progress-pct" style="display:none">0%</span>
+                <div id="reel-left"  style="display:none"></div>
+                <div id="reel-right" style="display:none"></div>
+            </div>
+            <div id="tape-block-info" class="block-info">Nessun nastro caricato</div>
+            <div class="tape-status" id="tape-status">Seleziona un file .TAP</div>
+        </section>
+
+    </div><!-- end bottom-section -->
+
+</main>
+
+<footer>
+    ZX Spectrum 48K Emulator &mdash; JavaScript/HTML5 &mdash;
+    La ROM originale ZX Spectrum 48K è &copy; Amstrad plc, rilasciata per uso non commerciale.
+    Emulatore scritto in JavaScript puro.
+</footer>
+
+<!-- Keyboard Mapping Modal -->
+<div id="keymap-modal">
+    <div id="keymap-dialog">
+        <div id="keymap-header">
+            <span>&#9000; Keyboard Mapping</span>
+            <button id="keymap-close-x" title="Chiudi">&#x2715;</button>
+        </div>
+        <p id="keymap-hint">
+            Clicca su un campo nella colonna <strong>Tasto PC</strong>, poi premi il tasto fisico da associare.
+            <kbd>Esc</kbd> per annullare. La mappatura viene salvata automaticamente.
+        </p>
+        <div id="keymap-table-wrap">
+            <table id="keymap-table">
+                <thead>
+                    <tr>
+                        <th>Tasto ZX Spectrum</th>
+                        <th>Tasto PC</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody id="keymap-tbody"></tbody>
+            </table>
+        </div>
+        <div id="keymap-footer">
+            <button id="keymap-reset-btn">&#8635; Reset (rimuovi tutte)</button>
+            <button id="keymap-close-btn">Chiudi</button>
+        </div>
+    </div>
+</div>
+
+<!-- Scripts -->
+<script src="js/z80.js"></script>
+<script src="js/tape.js"></script>
+<script src="js/rom.js"></script>
+<script src="js/spectrum.js"></script>
+<script>
+'use strict';
+
+// ============================================================
+// Image keyboard key definitions
+// Coordinate ricavate da analisi pixel-by-pixel dell'immagine zxspectrum.png (1391x891)
+// l/t/w/h = percentuali dell'immagine, row/col = matrice ZX Spectrum
+// ============================================================
+const IMG_KEYS = [
+    // ── Fila 1: 1-0 ─ y_top=34.9% h=11.3% ───────────────────
+    { label:'1', ss:'!',    cs:'EDIT',     row:3,col:0, l:'3.2%', t:'34.9%',w:'6.0%',h:'11.3%' },
+    { label:'2', ss:'@',    cs:'CAPS LK',  row:3,col:1, l:'12.2%',t:'34.9%',w:'6.0%',h:'11.3%' },
+    { label:'3', ss:'#',    cs:'TRUE VID', row:3,col:2, l:'21.1%',t:'34.9%',w:'6.0%',h:'11.3%' },
+    { label:'4', ss:'$',    cs:'INV VID',  row:3,col:3, l:'30.2%',t:'34.9%',w:'6.0%',h:'11.3%' },
+    { label:'5', ss:'%',    cs:'←',        row:3,col:4, l:'39.1%',t:'34.9%',w:'6.0%',h:'11.3%' },
+    { label:'6', ss:'&',    cs:'↓',        row:4,col:4, l:'48.0%',t:'34.9%',w:'6.0%',h:'11.3%' },
+    { label:'7', ss:"'",    cs:'↑',        row:4,col:3, l:'56.8%',t:'34.9%',w:'6.0%',h:'11.3%' },
+    { label:'8', ss:'(',    cs:'→',        row:4,col:2, l:'65.7%',t:'34.9%',w:'6.0%',h:'11.3%' },
+    { label:'9', ss:')',    cs:'GRAPH',    row:4,col:1, l:'74.8%',t:'34.9%',w:'6.0%',h:'11.3%' },
+    { label:'0', ss:'_',    cs:'DELETE',   row:4,col:0, l:'83.8%',t:'34.9%',w:'6.0%',h:'11.3%' },
+    // ── Fila 2: Q-P ─ y_top=53.1% h=7.6% ────────────────────
+    { label:'Q', ss:'<=',   cs:'PLOT',     row:2,col:0, l:'7.7%', t:'53.1%',w:'5.9%',h:'7.6%' },
+    { label:'W', ss:'<>',   cs:'DRAW',     row:2,col:1, l:'16.8%',t:'53.1%',w:'5.9%',h:'7.6%' },
+    { label:'E', ss:'>=',   cs:'REM',      row:2,col:2, l:'25.7%',t:'53.1%',w:'5.9%',h:'7.6%' },
+    { label:'R', ss:'<',    cs:'RUN',      row:2,col:3, l:'34.7%',t:'53.1%',w:'5.9%',h:'7.6%' },
+    { label:'T', ss:'>',    cs:'RAND',     row:2,col:4, l:'43.6%',t:'53.1%',w:'5.9%',h:'7.6%' },
+    { label:'Y', ss:'AND',  cs:'RETURN',   row:5,col:4, l:'52.5%',t:'53.1%',w:'5.9%',h:'7.6%' },
+    { label:'U', ss:'OR',   cs:'IF',       row:5,col:3, l:'61.5%',t:'53.1%',w:'5.9%',h:'7.6%' },
+    { label:'I', ss:'AT',   cs:'INPUT',    row:5,col:2, l:'70.5%',t:'53.1%',w:'5.9%',h:'7.6%' },
+    { label:'O', ss:';',    cs:'POKE',     row:5,col:1, l:'79.5%',t:'53.1%',w:'5.9%',h:'7.6%' },
+    { label:'P', ss:'"',    cs:'PRINT',    row:5,col:0, l:'88.5%',t:'53.1%',w:'5.9%',h:'7.6%' },
+    // ── Fila 3: A-ENTER ─ y_top=66.1% h=7.6% ────────────────
+    { label:'A', ss:'STOP', cs:'NEW',      row:1,col:0, l:'10.0%',t:'66.1%',w:'5.9%',h:'7.6%' },
+    { label:'S', ss:'NOT',  cs:'SAVE',     row:1,col:1, l:'18.9%',t:'66.1%',w:'5.9%',h:'7.6%' },
+    { label:'D', ss:'STEP', cs:'DIM',      row:1,col:2, l:'27.9%',t:'66.1%',w:'5.9%',h:'7.6%' },
+    { label:'F', ss:'TO',   cs:'FOR',      row:1,col:3, l:'36.9%',t:'66.1%',w:'5.9%',h:'7.6%' },
+    { label:'G', ss:'THEN', cs:'GOTO',     row:1,col:4, l:'45.8%',t:'66.1%',w:'5.9%',h:'7.6%' },
+    { label:'H', ss:'^',    cs:'GOSUB',    row:6,col:4, l:'54.7%',t:'66.1%',w:'5.9%',h:'7.6%' },
+    { label:'J', ss:'-',    cs:'LOAD',     row:6,col:3, l:'63.8%',t:'66.1%',w:'5.9%',h:'7.6%' },
+    { label:'K', ss:'+',    cs:'LIST',     row:6,col:2, l:'72.8%',t:'66.1%',w:'5.9%',h:'7.6%' },
+    { label:'L', ss:'=',    cs:'LET',      row:6,col:1, l:'81.7%',t:'66.1%',w:'5.9%',h:'7.6%' },
+    { label:'ENTER', ss:'', cs:'',         row:6,col:0, l:'90.9%',t:'66.1%',w:'8.3%',h:'7.6%' },
+    // ── Fila 4: CAPS-SPACE ─ y_top=80.0% h=8.6% ─────────────
+    { label:'CAPS SHIFT', ss:'', cs:'',    row:0,col:0, l:'3.0%', t:'80.0%',w:'8.2%',h:'8.6%', isCS:true },
+    { label:'Z', ss:':',    cs:'COPY',     row:0,col:1, l:'14.3%',t:'80.0%',w:'6.0%',h:'8.6%' },
+    { label:'X', ss:'£',    cs:'CLEAR',    row:0,col:2, l:'23.2%',t:'80.0%',w:'6.0%',h:'8.6%' },
+    { label:'C', ss:'?',    cs:'CONT',     row:0,col:3, l:'32.1%',t:'80.0%',w:'6.0%',h:'8.6%' },
+    { label:'V', ss:'/',    cs:'CLS',      row:0,col:4, l:'41.1%',t:'80.0%',w:'6.0%',h:'8.6%' },
+    { label:'B', ss:'*',    cs:'BORDER',   row:7,col:4, l:'50.2%',t:'80.0%',w:'6.0%',h:'8.6%' },
+    { label:'N', ss:',',    cs:'NEXT',     row:7,col:3, l:'59.2%',t:'80.0%',w:'6.0%',h:'8.6%' },
+    { label:'M', ss:'.',    cs:'PAUSE',    row:7,col:2, l:'68.3%',t:'80.0%',w:'6.0%',h:'8.6%' },
+    { label:'SYM SHIFT', ss:'', cs:'',     row:7,col:1, l:'77.2%',t:'80.0%',w:'6.0%',h:'8.6%', isSS:true },
+    { label:'SPACE', ss:'', cs:'BREAK',    row:7,col:0, l:'86.2%',t:'80.0%',w:'10.6%',h:'8.6%' },
+];
+
+// ============================================================
+// Application state
+// ============================================================
+let spectrum = null;
+let tapePlayer = new TapePlayer();  // sempre disponibile, anche prima della ROM
+let currentPressedKeys = {};
+
+// ============================================================
+// Build image keyboard overlay
+// ============================================================
+let stickyCS = false;
+let stickySS = false;
+
+function buildImageKeyboard() {
+    const overlay = document.getElementById('key-overlay');
+    overlay.innerHTML = '';
+
+    IMG_KEYS.forEach(k => {
+        const div = document.createElement('div');
+        div.className = 'kover';
+        div.style.cssText = `left:${k.l};top:${k.t};width:${k.w};height:${k.h}`;
+
+        // Tooltip
+        let tip = k.label;
+        if (k.ss) tip += `  |  SS+${k.label} = ${k.ss}`;
+        if (k.cs) tip += `  |  CS+${k.label} = ${k.cs}`;
+        div.title = tip;
+
+        if (k.isCS) div.id = 'key-cs-overlay';
+        if (k.isSS) div.id = 'key-ss-overlay';
+
+        div.addEventListener('click', e => {
+            e.preventDefault();
+            handleOverlayClick(k, div);
+        });
+
+        // Touch support
+        div.addEventListener('touchstart', e => {
+            e.preventDefault();
+            handleOverlayClick(k, div);
+        }, { passive: false });
+
+        overlay.appendChild(div);
+    });
+
+    updateModifierUI();
+}
+
+function handleOverlayClick(k, div) {
+    // Sticky modifier toggle
+    if (k.isCS) {
+        stickyCS = !stickyCS;
+        updateModifierUI();
+        return;
+    }
+    if (k.isSS) {
+        stickySS = !stickySS;
+        updateModifierUI();
+        return;
+    }
+
+    if (!spectrum) return;
+
+    // Apply sticky modifiers
+    if (stickyCS) spectrum.pressKey(0, 0);
+    if (stickySS) spectrum.pressKey(7, 1);
+
+    // Press the key
+    spectrum.pressKey(k.row, k.col);
+    div.classList.add('kpressed');
+
+    setTimeout(() => {
+        spectrum.releaseKey(k.row, k.col);
+        if (stickyCS) { spectrum.releaseKey(0, 0); stickyCS = false; }
+        if (stickySS) { spectrum.releaseKey(7, 1); stickySS = false; }
+        div.classList.remove('kpressed');
+        updateModifierUI();
+    }, 80);
+}
+
+function updateModifierUI() {
+    document.getElementById('mod-cs')?.classList.toggle('active', stickyCS);
+    document.getElementById('mod-ss')?.classList.toggle('active', stickySS);
+    document.getElementById('key-cs-overlay')?.classList.toggle('kmod-active', stickyCS);
+    document.getElementById('key-ss-overlay')?.classList.toggle('kmod-active', stickySS);
+}
+
+// ============================================================
+// Initialize emulator
+// ============================================================
+function initEmulator(romData) {
+    const canvas = document.getElementById('spectrum-screen');
+    // tapePlayer è già creato globalmente; riusa l'istanza esistente
+    spectrum = new Spectrum48K(canvas, tapePlayer);
+
+    if (romData) {
+        spectrum.loadROM(romData);
+        updateRomStatus(true);
+    } else {
+        // Use stub ROM
+        const stub = window.ROMLoader.createStubROM();
+        spectrum.loadROM(stub);
+        updateRomStatus(false);
+    }
+
+    spectrum.reset();
+    spectrum.onFPSUpdate = (fps) => {
+        document.getElementById('fps-counter').textContent = `FPS: ${fps}`;
+    };
+
+    spectrum.start();
+
+    // CPU status indicator
+    const statusCpu = document.getElementById('status-cpu');
+    const statusCpuText = document.getElementById('status-cpu-text');
+    statusCpu.className = 'status-dot green';
+    statusCpuText.textContent = 'CPU: In esecuzione';
+
+    // Audio status
+    const statusAudio = document.getElementById('status-audio');
+    if (spectrum.audioCtx) {
+        statusAudio.className = 'status-dot blue';
+    }
+
+    // Hide overlay
+    document.getElementById('rom-overlay').classList.remove('visible');
+}
+
+function updateRomStatus(isReal) {
+    const statusRom = document.getElementById('status-rom');
+    const statusRomText = document.getElementById('status-rom-text');
+    if (isReal) {
+        statusRom.className = 'status-dot green';
+        statusRomText.textContent = 'ROM: OK (48K originale)';
+    } else {
+        statusRom.className = 'status-dot yellow';
+        statusRomText.textContent = 'ROM: Stub (non originale)';
+    }
+}
+
+// ============================================================
+// ROM Loading
+// ============================================================
+async function tryLoadROM() {
+    // Try fetching from server
+    const romData = await window.ROMLoader.load();
+    if (romData) {
+        initEmulator(romData);
+        return;
+    }
+    // Show overlay
+    document.getElementById('rom-overlay').classList.add('visible');
+}
+
+function handleROMFile(file) {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (e) => {
+        try {
+            const data = window.ROMLoader.fromBuffer(e.target.result);
+            if (spectrum) {
+                spectrum.stop();
+            }
+            initEmulator(data);
+            showRomSuccess(file.name);
+        } catch (err) {
+            alert('Errore ROM: ' + err.message);
+        }
+    };
+    reader.readAsArrayBuffer(file);
+}
+
+function showRomSuccess(name) {
+    // Nothing special needed - overlay is hidden by initEmulator
+}
+
+// ROM file input (header button)
+document.getElementById('rom-file-input').addEventListener('change', (e) => {
+    handleROMFile(e.target.files[0]);
+});
+
+// ROM file input (overlay)
+document.getElementById('rom-file-input-overlay').addEventListener('change', (e) => {
+    handleROMFile(e.target.files[0]);
+});
+
+// Drag and drop for ROM
+const romDropZone = document.getElementById('rom-drop-zone');
+romDropZone.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    romDropZone.classList.add('drag-over');
+});
+romDropZone.addEventListener('dragleave', () => {
+    romDropZone.classList.remove('drag-over');
+});
+romDropZone.addEventListener('drop', (e) => {
+    e.preventDefault();
+    romDropZone.classList.remove('drag-over');
+    const file = e.dataTransfer.files[0];
+    if (file) handleROMFile(file);
+});
+
+// Stub ROM button
+document.getElementById('btn-use-stub').addEventListener('click', () => {
+    initEmulator(null);
+});
+
+// ============================================================
+// Machine controls
+// ============================================================
+document.getElementById('btn-reset').addEventListener('click', () => {
+    if (spectrum) {
+        spectrum.reset();
+        if (!spectrum.running) spectrum.start();
+    }
+});
+
+document.getElementById('btn-nmi').addEventListener('click', () => {
+    if (spectrum) {
+        spectrum.cpu.nmi();
+    }
+});
+
+// ============================================================
+// Tape Player UI
+// ============================================================
+function updateTapeUI() {
+    if (!tapePlayer) return;
+
+    const btnPlay = document.getElementById('btn-tape-play');
+    const btnStop = document.getElementById('btn-tape-stop');
+    const btnRewind = document.getElementById('btn-tape-rewind');
+    const progressFill = document.getElementById('tape-progress-fill');
+    const progressPct = document.getElementById('tape-progress-pct');
+    const blockInfo = document.getElementById('tape-block-info');
+
+    const hasLoaded = tapePlayer.loaded;
+    btnPlay.disabled = !hasLoaded || tapePlayer.playing;
+    btnStop.disabled = !hasLoaded || !tapePlayer.playing;
+    btnRewind.disabled = !hasLoaded;
+
+    const pct = tapePlayer.getProgress().toFixed(1);
+    progressFill.style.width = pct + '%';
+    progressPct.textContent = pct + '%';
+
+    const info = tapePlayer.getCurrentBlockInfo();
+    if (info) {
+        blockInfo.textContent = `Blocco ${info.index + 1}/${info.total}: ${info.isHeader ? 'HEADER' : 'DATA'} "${info.name}" (${info.length} byte) [${info.state}]`;
+    } else if (hasLoaded) {
+        blockInfo.textContent = 'Fine nastro';
+    }
+
+    // Spinning reels when playing
+    const reelL = document.getElementById('reel-left');
+    const reelR = document.getElementById('reel-right');
+    if (tapePlayer.playing) {
+        reelL.classList.add('spinning');
+        reelR.classList.add('spinning');
+        document.getElementById('status-tape').className = 'status-dot green';
+        document.getElementById('status-tape-text').textContent = 'Nastro: In lettura';
+    } else {
+        reelL.classList.remove('spinning');
+        reelR.classList.remove('spinning');
+        if (hasLoaded) {
+            document.getElementById('status-tape').className = 'status-dot yellow';
+            document.getElementById('status-tape-text').textContent = 'Nastro: Caricato';
+        }
+    }
+
+    btnPlay.classList.toggle('active', tapePlayer.playing);
+}
+
+document.getElementById('btn-tape-play').addEventListener('click', () => {
+    if (tapePlayer) {
+        tapePlayer.play();
+        updateTapeUI();
+    }
+});
+
+document.getElementById('btn-tape-stop').addEventListener('click', () => {
+    if (tapePlayer) {
+        tapePlayer.stop();
+        updateTapeUI();
+    }
+});
+
+document.getElementById('btn-tape-rewind').addEventListener('click', () => {
+    if (tapePlayer) {
+        tapePlayer.rewind();
+        updateTapeUI();
+    }
+});
+
+document.getElementById('tap-file-input').addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    const statusEl = document.getElementById('tape-status');
+    statusEl.className = 'tape-status';
+    statusEl.textContent = 'Caricamento in corso...';
+
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+        if (!tapePlayer) {
+            statusEl.className = 'tape-status error';
+            statusEl.textContent = 'Errore: emulatore non inizializzato';
+            return;
+        }
+        const count = tapePlayer.loadTAP(ev.target.result);
+        if (count > 0) {
+            statusEl.className = 'tape-status success';
+            statusEl.textContent = `Caricato: ${file.name} (${count} blocchi)`;
+            document.getElementById('tape-display-name').textContent = file.name;
+            document.getElementById('status-tape').className = 'status-dot yellow';
+            document.getElementById('status-tape-text').textContent = 'Nastro: Pronto';
+        } else {
+            statusEl.className = 'tape-status error';
+            statusEl.textContent = 'Errore: file TAP non valido';
+        }
+        updateTapeUI();
+    };
+    reader.readAsArrayBuffer(file);
+});
+
+// Update tape UI periodically
+setInterval(() => {
+    if (tapePlayer && tapePlayer.loaded) {
+        updateTapeUI();
+    }
+}, 200);
+
+// ============================================================
+// Keyboard Mapping System
+// ============================================================
+// Maps e.code → { label, row, col }  (saved in localStorage)
+let keyboardMapping = {};
+// Tracks currently held custom-mapped keys for clean release
+const activeCustomKeys = {};
+
+function kbSave() {
+    try { localStorage.setItem('zxKeyMapping', JSON.stringify(keyboardMapping)); } catch(e) {}
+}
+function kbLoad() {
+    try {
+        const s = localStorage.getItem('zxKeyMapping');
+        if (s) keyboardMapping = JSON.parse(s);
+    } catch(e) {}
+}
+
+// Human-readable name for a e.code
+const FRIENDLY = {
+    ArrowLeft:'← Sx', ArrowRight:'→ Dx', ArrowUp:'↑ Su', ArrowDown:'↓ Giù',
+    Enter:'Invio', Space:'Spazio', Backspace:'Backspace', Tab:'Tab', Escape:'Esc',
+    CapsLock:'CapsLock', Delete:'Canc', Insert:'Ins',
+    Home:'Home', End:'Fine', PageUp:'PagSu', PageDown:'PagGiù',
+    ShiftLeft:'Shift←', ShiftRight:'Shift→',
+    ControlLeft:'Ctrl←', ControlRight:'Ctrl→',
+    AltLeft:'Alt←', AltRight:'Alt→', AltGraph:'AltGr',
+    MetaLeft:'Win←', MetaRight:'Win→',
+    NumpadEnter:'Num Invio', NumpadAdd:'Num+', NumpadSubtract:'Num-',
+    NumpadMultiply:'Num*', NumpadDivide:'Num/', NumpadDecimal:'Num.',
+};
+for (let i=1;i<=12;i++) FRIENDLY['F'+i]='F'+i;
+
+function friendlyKey(code) {
+    if (FRIENDLY[code]) return FRIENDLY[code];
+    if (code.startsWith('Key'))    return code.slice(3);
+    if (code.startsWith('Digit'))  return code.slice(5);
+    if (code.startsWith('Numpad')) return 'Num' + code.slice(6);
+    return code;
+}
+
+// ---- Modal state ----
+let isRemapping = false;
+let remapTarget  = null; // { zxKey, btn }
+
+// Capture-phase listener intercepts keys BEFORE the emulator handler
+document.addEventListener('keydown', function captureRemap(e) {
+    if (!isRemapping) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+
+    if (e.code === 'Escape') {
+        remapTarget.btn.classList.remove('km-waiting');
+        remapTarget.btn.textContent = getDisplayForKey(remapTarget.zxKey.label) || '—';
+        isRemapping = false; remapTarget = null;
+        return;
+    }
+
+    const { zxKey, btn } = remapTarget;
+
+    // Remove any existing mapping for this ZX key
+    for (const c of Object.keys(keyboardMapping)) {
+        if (keyboardMapping[c].label === zxKey.label) { delete keyboardMapping[c]; break; }
+    }
+    // Remove any existing mapping for this PC key (avoid duplicates)
+    delete keyboardMapping[e.code];
+
+    keyboardMapping[e.code] = { label: zxKey.label, row: zxKey.row, col: zxKey.col };
+    btn.classList.remove('km-waiting');
+    btn.classList.add('km-mapped');
+    btn.textContent = friendlyKey(e.code);
+    isRemapping = false; remapTarget = null;
+    kbSave();
+}, true);
+
+function getDisplayForKey(zxLabel) {
+    const code = Object.keys(keyboardMapping).find(c => keyboardMapping[c].label === zxLabel);
+    return code ? friendlyKey(code) : null;
+}
+
+function buildKeymapTable() {
+    const tbody = document.getElementById('keymap-tbody');
+    tbody.innerHTML = '';
+    const rowLabels = ['Fila 1 — 1…0', 'Fila 2 — Q…P', 'Fila 3 — A…ENTER', 'Fila 4 — CAPS…SPACE'];
+    IMG_KEYS.forEach((k, idx) => {
+        // Row separator every 10 keys
+        if (idx % 10 === 0) {
+            const sep = document.createElement('tr');
+            sep.className = 'km-row-sep';
+            sep.innerHTML = `<td colspan="3">${rowLabels[Math.floor(idx/10)]}</td>`;
+            tbody.appendChild(sep);
+        }
+        const tr = document.createElement('tr');
+
+        // ZX key label
+        const tdZ = document.createElement('td');
+        tdZ.className = 'km-zx';
+        tdZ.textContent = k.label;
+        tr.appendChild(tdZ);
+
+        // PC key button
+        const tdP = document.createElement('td');
+        const btn = document.createElement('button');
+        btn.className = 'km-key-btn';
+        const mapped = getDisplayForKey(k.label);
+        btn.textContent = mapped || '—';
+        if (mapped) btn.classList.add('km-mapped');
+        btn.addEventListener('click', () => {
+            if (isRemapping) { // cancel previous
+                remapTarget.btn.classList.remove('km-waiting');
+                remapTarget.btn.textContent = getDisplayForKey(remapTarget.zxKey.label) || '—';
+            }
+            isRemapping = true;
+            remapTarget = { zxKey: k, btn };
+            btn.classList.remove('km-mapped');
+            btn.classList.add('km-waiting');
+            btn.textContent = 'Premi un tasto…';
+        });
+        tdP.appendChild(btn);
+        tr.appendChild(tdP);
+
+        // Clear button
+        const tdC = document.createElement('td');
+        const clr = document.createElement('button');
+        clr.className = 'km-clear-btn';
+        clr.textContent = '✕';
+        clr.title = 'Rimuovi';
+        clr.addEventListener('click', () => {
+            const code = Object.keys(keyboardMapping).find(c => keyboardMapping[c].label === k.label);
+            if (code) { delete keyboardMapping[code]; kbSave(); }
+            btn.textContent = '—';
+            btn.classList.remove('km-mapped', 'km-waiting');
+        });
+        tdC.appendChild(clr);
+        tr.appendChild(tdC);
+        tbody.appendChild(tr);
+    });
+}
+
+function openKeymap() {
+    buildKeymapTable();
+    document.getElementById('keymap-modal').classList.add('open');
+}
+function closeKeymap() {
+    if (isRemapping) {
+        remapTarget.btn.classList.remove('km-waiting');
+        isRemapping = false; remapTarget = null;
+    }
+    document.getElementById('keymap-modal').classList.remove('open');
+}
+
+document.getElementById('btn-keymap').addEventListener('click', openKeymap);
+document.getElementById('keymap-close-x').addEventListener('click', closeKeymap);
+document.getElementById('keymap-close-btn').addEventListener('click', closeKeymap);
+document.getElementById('keymap-modal').addEventListener('click', (e) => {
+    if (e.target === document.getElementById('keymap-modal')) closeKeymap();
+});
+document.getElementById('keymap-reset-btn').addEventListener('click', () => {
+    if (!confirm('Rimuovere tutte le mappature personalizzate?')) return;
+    keyboardMapping = {};
+    kbSave();
+    buildKeymapTable();
+});
+
+// ============================================================
+// Keyboard events
+// ============================================================
+document.addEventListener('keydown', (e) => {
+    if (!spectrum) return;
+    if (isRemapping) return; // handled by capture listener above
+
+    // ---- Custom mapping (highest priority) ----
+    const custom = keyboardMapping[e.code];
+    if (custom && !currentPressedKeys[e.code]) {
+        currentPressedKeys[e.code] = true;
+        e.preventDefault();
+        activeCustomKeys[e.code] = custom;
+        spectrum.pressKey(custom.row, custom.col);
+        return;
+    }
+
+    // Prevent browser defaults for Spectrum keys
+    const preventKeys = ['Space', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'F1', 'F2'];
+    if (preventKeys.includes(e.code)) e.preventDefault();
+
+    if (currentPressedKeys[e.code]) return;
+    currentPressedKeys[e.code] = true;
+
+    // Special key handling
+    if (e.code === 'Backspace') {
+        spectrum.pressKey(0, 0); // CAPS SHIFT
+        spectrum.pressKey(4, 0); // 0 → DELETE
+        return;
+    }
+    if (e.code === 'ArrowLeft')  { spectrum.pressKey(0,0); spectrum.pressKey(3,4); return; }
+    if (e.code === 'ArrowRight') { spectrum.pressKey(0,0); spectrum.pressKey(4,2); return; }
+    if (e.code === 'ArrowUp')    { spectrum.pressKey(0,0); spectrum.pressKey(4,3); return; }
+    if (e.code === 'ArrowDown')  { spectrum.pressKey(0,0); spectrum.pressKey(4,4); return; }
+
+    spectrum.keyDown(e.code);
+});
+
+document.addEventListener('keyup', (e) => {
+    if (!spectrum) return;
+    delete currentPressedKeys[e.code];
+
+    // ---- Release custom-mapped key ----
+    if (activeCustomKeys[e.code]) {
+        const m = activeCustomKeys[e.code];
+        spectrum.releaseKey(m.row, m.col);
+        delete activeCustomKeys[e.code];
+        return;
+    }
+
+    // Special key releases
+    if (e.code === 'Backspace')  { spectrum.releaseKey(0,0); spectrum.releaseKey(4,0); return; }
+    if (e.code === 'ArrowLeft')  { spectrum.releaseKey(0,0); spectrum.releaseKey(3,4); return; }
+    if (e.code === 'ArrowRight') { spectrum.releaseKey(0,0); spectrum.releaseKey(4,2); return; }
+    if (e.code === 'ArrowUp')    { spectrum.releaseKey(0,0); spectrum.releaseKey(4,3); return; }
+    if (e.code === 'ArrowDown')  { spectrum.releaseKey(0,0); spectrum.releaseKey(4,4); return; }
+
+    spectrum.keyUp(e.code);
+});
+
+// ============================================================
+// Initialization
+// ============================================================
+window.addEventListener('DOMContentLoaded', async () => {
+    kbLoad();
+    buildImageKeyboard();
+    await tryLoadROM();
+});
+</script>
+</body>
+</html>
