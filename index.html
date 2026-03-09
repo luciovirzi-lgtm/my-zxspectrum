@@ -157,12 +157,23 @@
                 <tbody id="keymap-tbody"></tbody>
             </table>
         </div>
+        <div id="keymap-game-bar">
+            <span id="keymap-game-label">Nessun gioco caricato</span>
+            <button id="keymap-save-game-btn" disabled title="Salva la mappatura corrente per questo gioco">&#128190; Salva per questo gioco</button>
+        </div>
         <div id="keymap-footer">
             <button id="keymap-reset-btn">&#8635; Reset (rimuovi tutte)</button>
+            <label id="keymap-import-btn" title="Importa da file JSON">&#128229; Importa JSON
+                <input type="file" id="keymap-import-input" accept=".json" style="display:none">
+            </label>
+            <button id="keymap-export-btn" title="Esporta come file JSON">&#128228; Esporta JSON</button>
             <button id="keymap-close-btn">Chiudi</button>
         </div>
     </div>
 </div>
+
+<!-- Toast notification -->
+<div id="toast"></div>
 
 <!-- Scripts -->
 <script src="js/z80.js"></script>
@@ -539,6 +550,9 @@ document.getElementById('tap-file-input').addEventListener('change', (e) => {
             document.getElementById('tape-display-name').textContent = file.name;
             document.getElementById('status-tape').className = 'status-dot yellow';
             document.getElementById('status-tape-text').textContent = 'Nastro: Pronto';
+            // Auto-load per-game mapping if available
+            currentTapFilename = file.name;
+            applyGameMapping(file.name);
         } else {
             statusEl.className = 'tape-status error';
             statusEl.textContent = 'Errore: file TAP non valido';
@@ -571,6 +585,82 @@ function kbLoad() {
         const s = localStorage.getItem('zxKeyMapping');
         if (s) keyboardMapping = JSON.parse(s);
     } catch(e) {}
+}
+
+// ---- Per-game mapping ----
+let currentTapFilename = null;
+
+function gameMapKey(filename) {
+    return 'zxGameMap_' + filename.trim().toLowerCase();
+}
+
+function saveGameMapping(filename) {
+    const data = { filename, mapping: keyboardMapping, savedAt: new Date().toISOString() };
+    try { localStorage.setItem(gameMapKey(filename), JSON.stringify(data)); } catch(e) {}
+}
+
+function loadGameMapping(filename) {
+    try {
+        const s = localStorage.getItem(gameMapKey(filename));
+        return s ? JSON.parse(s) : null;
+    } catch(e) { return null; }
+}
+
+function applyGameMapping(filename) {
+    const data = loadGameMapping(filename);
+    if (data && data.mapping && Object.keys(data.mapping).length > 0) {
+        keyboardMapping = data.mapping;
+        kbSave();
+        showToast('Mappatura caricata per: ' + filename);
+        return true;
+    }
+    return false;
+}
+
+// ---- Toast ----
+let toastTimer = null;
+function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('show'), 3000);
+}
+
+// ---- Export / Import JSON ----
+function exportMapping() {
+    const data = {
+        game: currentTapFilename || null,
+        mapping: keyboardMapping,
+        savedAt: new Date().toISOString()
+    };
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = (currentTapFilename ? currentTapFilename.replace(/\.tap$/i, '') : 'zxmapping') + '.json';
+    a.click();
+    URL.revokeObjectURL(a.href);
+}
+
+function importMappingFromFile(file) {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+        try {
+            const data = JSON.parse(e.target.result);
+            if (data.mapping && typeof data.mapping === 'object') {
+                keyboardMapping = data.mapping;
+                kbSave();
+                if (currentTapFilename) saveGameMapping(currentTapFilename);
+                buildKeymapTable();
+                showToast('Mappatura importata' + (data.game ? ' per: ' + data.game : ''));
+            } else {
+                showToast('File JSON non valido');
+            }
+        } catch(err) {
+            showToast('Errore nella lettura del file JSON');
+        }
+    };
+    reader.readAsText(file);
 }
 
 // Human-readable name for a e.code
@@ -695,6 +785,16 @@ function buildKeymapTable() {
 }
 
 function openKeymap() {
+    // Update game bar
+    const lbl = document.getElementById('keymap-game-label');
+    const saveBtn = document.getElementById('keymap-save-game-btn');
+    if (currentTapFilename) {
+        lbl.textContent = 'Gioco: ' + currentTapFilename;
+        saveBtn.disabled = false;
+    } else {
+        lbl.textContent = 'Nessun gioco caricato';
+        saveBtn.disabled = true;
+    }
     buildKeymapTable();
     document.getElementById('keymap-modal').classList.add('open');
 }
@@ -717,6 +817,16 @@ document.getElementById('keymap-reset-btn').addEventListener('click', () => {
     keyboardMapping = {};
     kbSave();
     buildKeymapTable();
+});
+document.getElementById('keymap-save-game-btn').addEventListener('click', () => {
+    if (!currentTapFilename) return;
+    saveGameMapping(currentTapFilename);
+    showToast('Mappatura salvata per: ' + currentTapFilename);
+});
+document.getElementById('keymap-export-btn').addEventListener('click', exportMapping);
+document.getElementById('keymap-import-input').addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if (file) { importMappingFromFile(file); e.target.value = ''; }
 });
 
 // ============================================================

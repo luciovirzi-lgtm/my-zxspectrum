@@ -747,3 +747,86 @@ tr.km-row-sep td {
     transition: all 0.2s;
 }
 #keymap-close-btn:hover { background: var(--button-hover); border-color: var(--accent); }
+
+/* Game bar */
+#keymap-game-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 20px;
+    background: #111128;
+    border-top: 1px solid var(--border-color);
+    gap: 12px;
+    flex-shrink: 0;
+}
+#keymap-game-label {
+    font-size: 0.78rem;
+    color: var(--zx-bright-cyan);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    flex: 1;
+}
+#keymap-save-game-btn {
+    background: #0a2a1a;
+    color: #00cc66;
+    border: 1px solid #007733;
+    padding: 5px 12px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 0.75rem;
+    white-space: nowrap;
+    transition: all 0.2s;
+    flex-shrink: 0;
+}
+#keymap-save-game-btn:hover:not(:disabled) { background: #0d3d24; border-color: #00cc66; }
+#keymap-save-game-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+
+/* Import label button */
+#keymap-import-btn {
+    background: var(--button-bg);
+    color: var(--text-dim);
+    border: 1px solid var(--border-color);
+    padding: 6px 12px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 0.78rem;
+    transition: all 0.2s;
+}
+#keymap-import-btn:hover { border-color: var(--accent); color: var(--text-main); }
+
+#keymap-export-btn {
+    background: var(--button-bg);
+    color: var(--text-dim);
+    border: 1px solid var(--border-color);
+    padding: 6px 12px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 0.78rem;
+    transition: all 0.2s;
+}
+#keymap-export-btn:hover { border-color: var(--zx-bright-cyan); color: var(--zx-bright-cyan); }
+
+/* Toast notification */
+#toast {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #0d1f0d;
+    border: 1px solid #00cc66;
+    color: #00cc66;
+    padding: 10px 22px;
+    border-radius: 6px;
+    font-size: 0.82rem;
+    font-family: 'Courier New', monospace;
+    z-index: 3000;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.3s;
+    white-space: nowrap;
+}
+#toast.show { opacity: 1; }
