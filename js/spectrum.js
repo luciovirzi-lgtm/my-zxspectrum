@@ -425,7 +425,7 @@ class Spectrum48K {
         tapBlock[1] = (blockLen >> 8) & 0xFF;
         tapBlock[2] = flag;
         tapBlock.set(payload, 3);
-        tapBlock[2 + blockLen] = checksum & 0xFF;
+        tapBlock[tapBlock.length - 1] = checksum & 0xFF;
         this._tapBuffer.push(tapBlock);
 
         // Simulate RET: pop return address from stack and jump to it
