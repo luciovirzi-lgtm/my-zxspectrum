@@ -410,13 +410,32 @@ class Spectrum48K {
         const length    = ((this.cpu.D << 8) | this.cpu.E) & 0xFFFF;
 
         // Read <length> bytes from memory starting at IX
-        let checksum = flag;
         const payload = new Uint8Array(length);
         for (let i = 0; i < length; i++) {
-            const b = this.read((startAddr + i) & 0xFFFF);
-            payload[i] = b;
-            checksum ^= b;
+            payload[i] = this.read((startAddr + i) & 0xFFFF);
         }
+
+        // Auto-patch: BASIC header saved without LINE x → set autostart to first program line.
+        // Without this, LOAD "" loads the program into memory but doesn't execute it.
+        if (flag === 0x00 && length === 17 && payload[0] === 0x00) {
+            const param1 = payload[13] | (payload[14] << 8);
+            if (param1 >= 0x8000) {
+                // PROG system variable (0x5C53-0x5C54) points to start of BASIC program
+                const progAddr = this.read(0x5C53) | (this.read(0x5C54) << 8);
+                if (progAddr >= 0x4000) {
+                    // First two bytes of BASIC program = first line number (big-endian)
+                    const firstLine = (this.read(progAddr) << 8) | this.read(progAddr + 1);
+                    if (firstLine > 0 && firstLine < 0x8000) {
+                        payload[13] = firstLine & 0xFF;
+                        payload[14] = (firstLine >> 8) & 0xFF;
+                    }
+                }
+            }
+        }
+
+        // Compute checksum over (potentially patched) payload
+        let checksum = flag;
+        for (let i = 0; i < length; i++) checksum ^= payload[i];
 
         // Build TAP block: [blockLen_lo, blockLen_hi, flag, ...payload, checksum]
         const blockLen = 1 + length + 1;   // flag + data + checksum
