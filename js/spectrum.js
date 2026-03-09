@@ -104,6 +104,9 @@ class Spectrum48K {
         this._saveTapTimer = null;
         this.onSaveBlock   = null; // callback(flagByte, byteCount, blocksSoFar)
         this.onSaveDone    = null; // callback(Uint8Array tapData, zxFilename)
+
+        // Load trap: intercept ROM LD-BYTES at 0x0556 (fast tape loading)
+        this.loadTrapEnabled = true;
     }
 
     loadROM(romData) {
@@ -301,6 +304,11 @@ class Spectrum48K {
                 this._handleSaveTrap();
             }
 
+            // Load trap: intercept LD-BYTES (0x0556) → fast load from TAP block
+            if (this.loadTrapEnabled && this.cpu.PC === 0x0556) {
+                this._handleLoadTrap();
+            }
+
             if (!interruptFired && tStates === 0) {
                 this.cpu.interrupt();
                 interruptFired = true;
@@ -478,6 +486,70 @@ class Spectrum48K {
                 if (this._tapBuffer.length > 0) this._finalizeSave(this._pendingSaveName || '');
             }, 3000);
         }
+    }
+
+    // Load trap: called when PC==0x0556 (LD-BYTES).
+    // Reads the current TAP block, copies data to IX, advances tape position.
+    // Entry registers (per ZX ROM convention):
+    //   A  = expected flag byte (0x00=header, 0xFF=data)
+    //   IX = destination address
+    //   DE = byte count
+    //   CF = 1 → load into memory; CF = 0 → verify only
+    // Exit: CF=0 success, CF=1 error
+    // -------------------------------------------------------------------------
+    _handleLoadTrap() {
+        const expectedFlag = this.cpu.A & 0xFF;
+        const destAddr     = this.cpu.IX & 0xFFFF;
+        const length       = ((this.cpu.D << 8) | this.cpu.E) & 0xFFFF;
+        const doLoad       = (this.cpu.F & 0x01) !== 0;  // CF=1 → load mode
+
+        const simRet = (success) => {
+            this.cpu.F = success ? (this.cpu.F & ~0x01) : (this.cpu.F | 0x01);
+            const lo = this.read(this.cpu.SP & 0xFFFF);
+            const hi = this.read((this.cpu.SP + 1) & 0xFFFF);
+            this.cpu.SP = (this.cpu.SP + 2) & 0xFFFF;
+            this.cpu.PC = lo | (hi << 8);
+        };
+
+        if (!this.tape || !this.tape.loaded || this.tape.currentBlock >= this.tape.blocks.length) {
+            simRet(false);
+            return;
+        }
+
+        const block   = this.tape.blocks[this.tape.currentBlock];
+        const tapFlag = block[0];
+
+        if (tapFlag !== expectedFlag) {
+            simRet(false);
+            return;
+        }
+
+        // block layout: [flag, data..., checksum]
+        const dataLen = block.length - 2;   // bytes between flag and checksum
+
+        // Verify checksum: XOR of flag + all data bytes must equal last byte
+        let chk = tapFlag;
+        for (let i = 1; i < block.length - 1; i++) chk ^= block[i];
+        const checksumOk = (chk === block[block.length - 1]);
+
+        // Copy data into memory (min of expected length and actual data in block)
+        if (doLoad) {
+            const toCopy = Math.min(length, dataLen);
+            for (let i = 0; i < toCopy; i++) {
+                this.write((destAddr + i) & 0xFFFF, block[1 + i]);
+            }
+        }
+
+        // Advance tape to next block
+        this.tape.currentBlock++;
+        if (this.tape.currentBlock < this.tape.blocks.length) {
+            this.tape._initBlock();
+        } else {
+            this.tape.playing = false;
+            this.tape._state  = 6;  // ST_END
+        }
+
+        simRet(checksumOk);
     }
 
     _finalizeSave(zxName) {
