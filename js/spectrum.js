@@ -304,8 +304,9 @@ class Spectrum48K {
                 this._handleSaveTrap();
             }
 
-            // Load trap: intercept LD-BYTES (0x0556) → fast load from TAP block
-            if (this.loadTrapEnabled && this.cpu.PC === 0x0556) {
+            // Load trap: intercept ROM at 0x04C2 when CF=0 → LOAD operation
+            // (same entry point as SAVE but CF=0 means load, CF=1 means save)
+            if (this.loadTrapEnabled && this.cpu.PC === 0x04C2 && !(this.cpu.F & 0x01)) {
                 this._handleLoadTrap();
             }
 
@@ -488,20 +489,21 @@ class Spectrum48K {
         }
     }
 
-    // Load trap: called when PC==0x0556 (LD-BYTES).
+    // Load trap: called when PC==0x04C2 with CF=0 (LOAD operation).
+    // Same entry point as SAVE (0x04C2) but CF=0 signals load.
     // Reads the current TAP block, copies data to IX, advances tape position.
     // Entry registers (per ZX ROM convention):
     //   A  = expected flag byte (0x00=header, 0xFF=data)
     //   IX = destination address
     //   DE = byte count
-    //   CF = 1 → load into memory; CF = 0 → verify only
+    //   CF = 0 → load (we handle); CF = 1 → save (handled by save trap)
     // Exit: CF=0 success, CF=1 error
     // -------------------------------------------------------------------------
     _handleLoadTrap() {
         const expectedFlag = this.cpu.A & 0xFF;
         const destAddr     = this.cpu.IX & 0xFFFF;
         const length       = ((this.cpu.D << 8) | this.cpu.E) & 0xFFFF;
-        const doLoad       = (this.cpu.F & 0x01) !== 0;  // CF=1 → load mode
+        const doLoad       = true;  // we only reach here when CF=0 (LOAD mode at 0x04C2)
 
         const simRet = (success) => {
             this.cpu.F = success ? (this.cpu.F & ~0x01) : (this.cpu.F | 0x01);
