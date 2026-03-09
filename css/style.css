@@ -830,3 +830,118 @@ tr.km-row-sep td {
     white-space: nowrap;
 }
 #toast.show { opacity: 1; }
+
+/* ============================================================
+   SAVE-TO-TAP DIALOG
+   ============================================================ */
+#save-modal {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.65);
+    z-index: 2500;
+    align-items: center;
+    justify-content: center;
+}
+#save-modal.open { display: flex; }
+
+#save-dialog {
+    background: #0d1f0d;
+    border: 2px solid #00cc66;
+    border-radius: 10px;
+    width: 400px;
+    max-width: 95vw;
+    box-shadow: 0 0 40px rgba(0,204,102,0.3);
+    overflow: hidden;
+}
+
+#save-dialog-header {
+    background: #0a2a1a;
+    padding: 12px 18px;
+    font-size: 0.95rem;
+    font-weight: bold;
+    color: #00cc66;
+    border-bottom: 1px solid #007733;
+}
+
+#save-dialog-body {
+    padding: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+#save-dialog-info {
+    font-size: 0.82rem;
+    color: var(--zx-bright-cyan);
+    background: #071a07;
+    padding: 6px 10px;
+    border-radius: 4px;
+    border: 1px solid #003322;
+}
+
+#save-dialog-body label {
+    font-size: 0.8rem;
+    color: var(--text-dim);
+}
+
+.save-input-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+#save-filename-input {
+    flex: 1;
+    background: #112211;
+    border: 1px solid #007733;
+    border-radius: 4px;
+    padding: 7px 10px;
+    color: #ffffff;
+    font-family: 'Courier New', monospace;
+    font-size: 0.88rem;
+    outline: none;
+    transition: border-color 0.2s;
+}
+#save-filename-input:focus { border-color: #00cc66; }
+
+.save-ext {
+    color: #555;
+    font-size: 0.82rem;
+    font-family: monospace;
+}
+
+#save-dialog-footer {
+    padding: 12px 18px;
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    border-top: 1px solid #003322;
+}
+
+#save-dialog-ignore {
+    background: transparent;
+    color: var(--text-dim);
+    border: 1px solid #333;
+    padding: 7px 16px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 0.82rem;
+    transition: all 0.2s;
+}
+#save-dialog-ignore:hover { border-color: var(--accent); color: var(--accent); }
+
+#save-dialog-download {
+    background: #0a3a1a;
+    color: #00cc66;
+    border: 1px solid #00cc66;
+    padding: 7px 18px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 0.82rem;
+    font-weight: bold;
+    transition: all 0.2s;
+}
+#save-dialog-download:hover { background: #0d4d22; box-shadow: 0 0 10px rgba(0,204,102,0.3); }

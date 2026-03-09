@@ -97,6 +97,13 @@ class Spectrum48K {
 
         // Tape EAR bit
         this.earBit = 0;
+
+        // Save trap: intercept ROM SA-BYTES at 0x04C2 (CF=1 → SAVE)
+        this.saveTrapEnabled = true;
+        this._tapBuffer    = [];   // accumulated TAP blocks for current save
+        this._saveTapTimer = null;
+        this.onSaveBlock   = null; // callback(flagByte, byteCount, blocksSoFar)
+        this.onSaveDone    = null; // callback(Uint8Array tapData, zxFilename)
     }
 
     loadROM(romData) {
@@ -289,6 +296,11 @@ class Spectrum48K {
         let interruptFired = false;
 
         while (tStates < targetStates) {
+            // Save trap: intercept SA-BYTES (0x04C2) when CF=1 → SAVE operation
+            if (this.saveTrapEnabled && this.cpu.PC === 0x04C2 && (this.cpu.F & 0x01)) {
+                this._handleSaveTrap();
+            }
+
             if (!interruptFired && tStates === 0) {
                 this.cpu.interrupt();
                 interruptFired = true;
@@ -386,6 +398,79 @@ class Spectrum48K {
         this.offscreenCtx.putImageData(this.imageData, 0, 0);
         ctx.imageSmoothingEnabled = false;
         ctx.drawImage(this.offscreenCanvas, borderX, borderY);
+    }
+
+    // -------------------------------------------------------------------------
+    // Save trap: called when PC==0x04C2 with CF=1 (SA-BYTES, SAVE operation)
+    // Captures IX/DE/A, reads data from RAM, builds TAP block, fast-returns.
+    // -------------------------------------------------------------------------
+    _handleSaveTrap() {
+        const flag      = this.cpu.A & 0xFF;
+        const startAddr = this.cpu.IX & 0xFFFF;
+        const length    = ((this.cpu.D << 8) | this.cpu.E) & 0xFFFF;
+
+        // Read <length> bytes from memory starting at IX
+        let checksum = flag;
+        const payload = new Uint8Array(length);
+        for (let i = 0; i < length; i++) {
+            const b = this.read((startAddr + i) & 0xFFFF);
+            payload[i] = b;
+            checksum ^= b;
+        }
+
+        // Build TAP block: [blockLen_lo, blockLen_hi, flag, ...payload, checksum]
+        const blockLen = 1 + length + 1;   // flag + data + checksum
+        const tapBlock = new Uint8Array(2 + blockLen);
+        tapBlock[0] = blockLen & 0xFF;
+        tapBlock[1] = (blockLen >> 8) & 0xFF;
+        tapBlock[2] = flag;
+        tapBlock.set(payload, 3);
+        tapBlock[2 + blockLen] = checksum & 0xFF;
+        this._tapBuffer.push(tapBlock);
+
+        // Simulate RET: pop return address from stack and jump to it
+        const retLo = this.read(this.cpu.SP & 0xFFFF);
+        const retHi = this.read((this.cpu.SP + 1) & 0xFFFF);
+        this.cpu.SP  = (this.cpu.SP + 2) & 0xFFFF;
+        this.cpu.PC  = retLo | (retHi << 8);
+        this.cpu.F  &= ~0x01;   // clear Carry = SAVE success
+
+        // Notify UI
+        if (this.onSaveBlock) this.onSaveBlock(flag, length, this._tapBuffer.length);
+
+        // Extract ZX filename from header block (bytes 2..11 of payload, type offset 1)
+        let zxName = '';
+        if (flag === 0x00 && payload.length >= 12) {
+            for (let i = 1; i <= 10; i++) {
+                zxName += String.fromCharCode(payload[i] >= 32 && payload[i] < 128 ? payload[i] : 32);
+            }
+            zxName = zxName.trim();
+        }
+
+        // After a DATA block (flag=0xFF) the save sequence is complete → notify UI
+        clearTimeout(this._saveTapTimer);
+        if (flag === 0xFF) {
+            this._finalizeSave(zxName || this._pendingSaveName || '');
+        } else {
+            // Store the name from the header in case the next call is the data
+            if (flag === 0x00) this._pendingSaveName = zxName;
+            // Safety timeout: if no data block follows within 3 s, finalize anyway
+            this._saveTapTimer = setTimeout(() => {
+                if (this._tapBuffer.length > 0) this._finalizeSave(this._pendingSaveName || '');
+            }, 3000);
+        }
+    }
+
+    _finalizeSave(zxName) {
+        if (this._tapBuffer.length === 0) return;
+        // Concatenate all TAP blocks into one Uint8Array
+        const totalLen = this._tapBuffer.reduce((s, b) => s + b.length, 0);
+        const tap = new Uint8Array(totalLen);
+        let off = 0;
+        for (const block of this._tapBuffer) { tap.set(block, off); off += block.length; }
+        this._tapBuffer = [];
+        this._pendingSaveName = '';
+        if (this.onSaveDone) this.onSaveDone(tap, zxName);
     }
 
     start() {

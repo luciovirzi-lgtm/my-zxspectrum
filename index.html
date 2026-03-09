@@ -175,6 +175,25 @@
 <!-- Toast notification -->
 <div id="toast"></div>
 
+<!-- Save-to-tape dialog -->
+<div id="save-modal">
+    <div id="save-dialog">
+        <div id="save-dialog-header">&#128190; Programma salvato</div>
+        <div id="save-dialog-body">
+            <div id="save-dialog-info"></div>
+            <label for="save-filename-input">Nome file da scaricare:</label>
+            <div class="save-input-row">
+                <input type="text" id="save-filename-input" placeholder="programma.tap">
+                <span class="save-ext">.tap</span>
+            </div>
+        </div>
+        <div id="save-dialog-footer">
+            <button id="save-dialog-ignore">Ignora</button>
+            <button id="save-dialog-download">&#11015; Scarica TAP</button>
+        </div>
+    </div>
+</div>
+
 <!-- Scripts -->
 <script src="js/z80.js"></script>
 <script src="js/tape.js"></script>
@@ -346,6 +365,15 @@ function initEmulator(romData) {
     };
 
     spectrum.start();
+
+    // ---- Save trap callbacks ----
+    spectrum.onSaveBlock = (flag, length, count) => {
+        const type = flag === 0x00 ? 'HEADER' : 'DATA';
+        showToast(`SAVE: blocco ${type} (${length} byte) catturato`);
+    };
+    spectrum.onSaveDone = (tapData, zxName) => {
+        openSaveDialog(tapData, zxName);
+    };
 
     // CPU status indicator
     const statusCpu = document.getElementById('status-cpu');
@@ -887,6 +915,51 @@ document.addEventListener('keyup', (e) => {
     if (e.code === 'ArrowDown')  { spectrum.releaseKey(0,0); spectrum.releaseKey(4,4); return; }
 
     spectrum.keyUp(e.code);
+});
+
+// ============================================================
+// Save-to-TAP dialog
+// ============================================================
+let _pendingTapData = null;
+
+function openSaveDialog(tapData, zxName) {
+    _pendingTapData = tapData;
+    const info = document.getElementById('save-dialog-info');
+    info.textContent = zxName ? `Programma ZX: "${zxName}"` : 'Blocchi salvati: ' + (tapData.length) + ' byte';
+    const input = document.getElementById('save-filename-input');
+    input.value = (zxName || 'programma').replace(/[^\w\-]/g, '_');
+    document.getElementById('save-modal').classList.add('open');
+    input.focus();
+    input.select();
+}
+
+function closeSaveDialog() {
+    document.getElementById('save-modal').classList.remove('open');
+    _pendingTapData = null;
+}
+
+function downloadPendingTap() {
+    if (!_pendingTapData) return;
+    let name = document.getElementById('save-filename-input').value.trim() || 'programma';
+    if (!name.toLowerCase().endsWith('.tap')) name += '.tap';
+    const blob = new Blob([_pendingTapData], { type: 'application/octet-stream' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    a.click();
+    URL.revokeObjectURL(a.href);
+    closeSaveDialog();
+    showToast('File salvato: ' + name);
+}
+
+document.getElementById('save-dialog-download').addEventListener('click', downloadPendingTap);
+document.getElementById('save-dialog-ignore').addEventListener('click', closeSaveDialog);
+document.getElementById('save-modal').addEventListener('click', (e) => {
+    if (e.target === document.getElementById('save-modal')) closeSaveDialog();
+});
+document.getElementById('save-filename-input').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') downloadPendingTap();
+    if (e.key === 'Escape') closeSaveDialog();
 });
 
 // ============================================================
