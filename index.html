@@ -123,6 +123,13 @@
             </div>
             <div id="tape-block-info" class="block-info">Nessun nastro caricato</div>
             <div class="tape-status" id="tape-status">Seleziona un file .TAP</div>
+            <div class="tape-speed-row">
+                <label class="speed-toggle" title="Fast load: carica istantaneamente intercettando la ROM. Slow: carica con timing reale (suono del nastro).">
+                    <input type="checkbox" id="chk-fast-load" checked>
+                    <span class="speed-slider"></span>
+                </label>
+                <span id="speed-label">&#9889; Fast Load</span>
+            </div>
         </section>
 
     </div><!-- end bottom-section -->
@@ -361,6 +368,7 @@ function initEmulator(romData) {
     }
 
     spectrum.reset();
+    applyFastLoad(document.getElementById('chk-fast-load').checked);
     spectrum.onFPSUpdate = (fps) => {
         document.getElementById('fps-counter').textContent = `FPS: ${fps}`;
     };
@@ -597,6 +605,18 @@ setInterval(() => {
         updateTapeUI();
     }
 }, 200);
+
+// Fast load toggle
+const chkFastLoad = document.getElementById('chk-fast-load');
+const speedLabel  = document.getElementById('speed-label');
+
+function applyFastLoad(fast) {
+    if (spectrum) spectrum.loadTrapEnabled = fast;
+    speedLabel.textContent = fast ? '⚡ Fast Load' : '📼 Slow (reale)';
+    speedLabel.style.color = fast ? 'var(--zx-bright-yellow)' : 'var(--zx-bright-cyan)';
+}
+
+chkFastLoad.addEventListener('change', () => applyFastLoad(chkFastLoad.checked));
 
 // ============================================================
 // Keyboard Mapping System
