@@ -10,7 +10,7 @@
 <body>
 
 <header>
-    <img src="images/logozxspectrum.png" id="header-logo" alt="ZX Spectrum 48K">
+    <img src="images/logozxspectrum.png" id="header-logo" alt="ZX Spectrum 48K" title="About" style="cursor:pointer">
     <div class="header-controls">
         <span class="fps-display" id="fps-counter">FPS: --</span>
         <button class="header-btn" id="btn-keymap" title="Keyboard Mapping">&#9000;</button>
@@ -175,6 +175,45 @@
             </label>
             <button id="keymap-export-btn" title="Esporta come file JSON">&#128228; Esporta JSON</button>
             <button id="keymap-close-btn">Chiudi</button>
+        </div>
+    </div>
+</div>
+
+<!-- About modal -->
+<div id="about-modal">
+    <div id="about-dialog">
+        <div id="about-header">
+            <img src="images/logozxspectrum.png" alt="ZX Spectrum 48K" id="about-logo">
+        </div>
+        <div id="about-body">
+            <h3>ZX Spectrum 48K Emulator</h3>
+            <p>Emulatore browser del leggendario home computer Sinclair ZX Spectrum 48K, scritto interamente in JavaScript.</p>
+
+            <h4>&#9654; Per iniziare</h4>
+            <ul>
+                <li>La <strong>ROM originale</strong> viene caricata automaticamente all'avvio. È possibile sostituirla con il pulsante 💾 in alto, trascinando un file <code>.rom</code> o <code>.bin</code> da 16384 byte.</li>
+                <li>Usa la <strong>tastiera virtuale</strong> a schermo oppure la tastiera fisica del PC.</li>
+                <li><strong>CAPS SHIFT</strong> = <kbd>Shift</kbd> &nbsp;|&nbsp; <strong>SYMBOL SHIFT</strong> = <kbd>Ctrl</kbd></li>
+                <li>I badge <strong>CS</strong> e <strong>SS</strong> sulla tastiera permettono di attivare i modificatori in modo sticky (click → attivo, click di nuovo → rilasciato).</li>
+            </ul>
+
+            <h4>&#128190; Cassette (file .TAP)</h4>
+            <ul>
+                <li>Carica un file <code>.TAP</code> nel player con il pulsante &#9167; (eject), poi premi <strong>Play</strong>.</li>
+                <li>Sul Spectrum digita <code>LOAD ""</code> e premi <kbd>Enter</kbd> per avviare il caricamento.</li>
+                <li>Con <strong>⚡ Fast Load</strong> attivo il caricamento è istantaneo; disattivalo per il timing reale (suono del nastro).</li>
+                <li>Per salvare un programma BASIC usa <code>SAVE "nome"</code>: il file <code>.TAP</code> verrà scaricato automaticamente.</li>
+            </ul>
+
+            <h4>&#9000; Tastiera personalizzata</h4>
+            <ul>
+                <li>Il pulsante ⌨ in alto apre il pannello di rimappatura: assegna qualsiasi tasto PC a un tasto ZX Spectrum.</li>
+                <li>Le mappature possono essere salvate per singolo gioco/programma.</li>
+            </ul>
+
+            <div id="about-contact">
+                Contatti: <a href="mailto:lucio.virzi@gmail.com">lucio.virzi@gmail.com</a>
+            </div>
         </div>
     </div>
 </div>
@@ -974,6 +1013,19 @@ document.getElementById('save-modal').addEventListener('click', (e) => {
 document.getElementById('save-filename-input').addEventListener('keydown', (e) => {
     if (e.key === 'Enter') downloadPendingTap();
     if (e.key === 'Escape') closeSaveDialog();
+});
+
+// ============================================================
+// About modal
+// ============================================================
+document.getElementById('header-logo').addEventListener('click', () => {
+    document.getElementById('about-modal').classList.add('open');
+});
+document.getElementById('about-modal').addEventListener('click', () => {
+    document.getElementById('about-modal').classList.remove('open');
+});
+document.getElementById('about-dialog').addEventListener('click', (e) => {
+    e.stopPropagation();
 });
 
 // ============================================================
