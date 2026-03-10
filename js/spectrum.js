@@ -299,14 +299,18 @@ class Spectrum48K {
         let interruptFired = false;
 
         while (tStates < targetStates) {
-            // Save trap: intercept SA-BYTES (0x04C2) when CF=1 → SAVE operation
-            if (this.saveTrapEnabled && this.cpu.PC === 0x04C2 && (this.cpu.F & 0x01)) {
+            // Save trap: intercept SA-BYTES (0x04C2) → SAVE operation.
+            // ROM calls 0x04C2 with CF=0 for header (XOR A before CALL) and
+            // with CF=1 for data (via JP after previous SA-BYTES success).
+            // We intercept regardless of CF to capture both blocks.
+            if (this.saveTrapEnabled && this.cpu.PC === 0x04C2) {
                 this._handleSaveTrap();
             }
 
-            // Load trap: intercept ROM at 0x04C2 when CF=0 → LOAD operation
-            // (same entry point as SAVE but CF=0 means load, CF=1 means save)
-            if (this.loadTrapEnabled && this.cpu.PC === 0x04C2 && !(this.cpu.F & 0x01)) {
+            // Load trap: intercept LD-BYTES (0x0556) → fast load from TAP block.
+            // ROM calls 0x0556 with CF=1 (SCF before CALL) for both header and data.
+            // ROM convention: CF=1 = success, CF=0 = error/timeout.
+            if (this.loadTrapEnabled && this.cpu.PC === 0x0556) {
                 this._handleLoadTrap();
             }
 
@@ -410,8 +414,9 @@ class Spectrum48K {
     }
 
     // -------------------------------------------------------------------------
-    // Save trap: called when PC==0x04C2 with CF=1 (SA-BYTES, SAVE operation)
-    // Captures IX/DE/A, reads data from RAM, builds TAP block, fast-returns.
+    // Save trap: called when PC==0x04C2 (SA-BYTES).
+    // ROM calls with CF=0 for header block, CF=1 for data block (via JP).
+    // Captures both blocks, builds TAP, fast-returns without running SA-BYTES.
     // -------------------------------------------------------------------------
     _handleSaveTrap() {
         const flag      = this.cpu.A & 0xFF;
@@ -456,12 +461,14 @@ class Spectrum48K {
         tapBlock[tapBlock.length - 1] = checksum & 0xFF;
         this._tapBuffer.push(tapBlock);
 
-        // Simulate RET: pop return address from stack and jump to it
+        // Simulate RET: pop return address from stack and jump to it.
+        // Reset border to paper color (mirroring what 0x053F cleanup does).
         const retLo = this.read(this.cpu.SP & 0xFFFF);
         const retHi = this.read((this.cpu.SP + 1) & 0xFFFF);
         this.cpu.SP  = (this.cpu.SP + 2) & 0xFFFF;
         this.cpu.PC  = retLo | (retHi << 8);
-        this.cpu.F  &= ~0x01;   // clear Carry = SAVE success
+        this.cpu.F  |= 0x01;    // CF=1 = success (SA-BYTES convention)
+        this.borderColor = (this.read(0x5C48) >> 3) & 0x07;  // reset border
 
         // Notify UI
         if (this.onSaveBlock) this.onSaveBlock(flag, length, this._tapBuffer.length);
@@ -489,34 +496,36 @@ class Spectrum48K {
         }
     }
 
-    // Load trap: called when PC==0x04C2 with CF=0 (LOAD operation).
-    // Same entry point as SAVE (0x04C2) but CF=0 signals load.
-    // Reads the current TAP block, copies data to IX, advances tape position.
-    // Entry registers (per ZX ROM convention):
+    // Load trap: called when PC==0x0556 (LD-BYTES entry point).
+    // ROM calls 0x0556 with CF=1 (SCF before CALL) for both header and data.
+    // Entry registers:
     //   A  = expected flag byte (0x00=header, 0xFF=data)
     //   IX = destination address
     //   DE = byte count
-    //   CF = 0 → load (we handle); CF = 1 → save (handled by save trap)
-    // Exit: CF=0 success, CF=1 error
+    //   CF = 1 → load into memory; CF = 0 → verify only (don't write)
+    // ROM exit convention: CF=1 = success (block found & loaded), CF=0 = error/timeout
     // -------------------------------------------------------------------------
     _handleLoadTrap() {
+        // If no tape or exhausted: don't intercept, let real LD-BYTES timing handle it
+        if (!this.tape || !this.tape.loaded || this.tape.currentBlock >= this.tape.blocks.length) {
+            return;
+        }
+
         const expectedFlag = this.cpu.A & 0xFF;
         const destAddr     = this.cpu.IX & 0xFFFF;
         const length       = ((this.cpu.D << 8) | this.cpu.E) & 0xFFFF;
-        const doLoad       = true;  // we only reach here when CF=0 (LOAD mode at 0x04C2)
+        const doLoad       = (this.cpu.F & 0x01) !== 0;  // CF=1 = load mode, CF=0 = verify only
 
+        // ROM convention: CF=1 = success (block loaded ok), CF=0 = error
         const simRet = (success) => {
-            this.cpu.F = success ? (this.cpu.F & ~0x01) : (this.cpu.F | 0x01);
+            this.cpu.F = success ? (this.cpu.F | 0x01) : (this.cpu.F & ~0x01);
+            // Reset border to paper color (mirrors 0x053F cleanup in ROM)
+            this.borderColor = (this.read(0x5C48) >> 3) & 0x07;
             const lo = this.read(this.cpu.SP & 0xFFFF);
             const hi = this.read((this.cpu.SP + 1) & 0xFFFF);
             this.cpu.SP = (this.cpu.SP + 2) & 0xFFFF;
             this.cpu.PC = lo | (hi << 8);
         };
-
-        if (!this.tape || !this.tape.loaded || this.tape.currentBlock >= this.tape.blocks.length) {
-            simRet(false);
-            return;
-        }
 
         const block   = this.tape.blocks[this.tape.currentBlock];
         const tapFlag = block[0];
@@ -534,7 +543,7 @@ class Spectrum48K {
         for (let i = 1; i < block.length - 1; i++) chk ^= block[i];
         const checksumOk = (chk === block[block.length - 1]);
 
-        // Copy data into memory (min of expected length and actual data in block)
+        // Copy data into destination memory (load mode only)
         if (doLoad) {
             const toCopy = Math.min(length, dataLen);
             for (let i = 0; i < toCopy; i++) {
