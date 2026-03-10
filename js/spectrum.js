@@ -461,6 +461,8 @@ class Spectrum48K {
         tapBlock[tapBlock.length - 1] = checksum & 0xFF;
         this._tapBuffer.push(tapBlock);
 
+        console.log(`[SAVE] flag=0x${flag.toString(16).padStart(2,'0')} IX=0x${startAddr.toString(16).padStart(4,'0')} DE=${length} blockLen=${blockLen} tapBlockLen=${tapBlock.length} checksum=0x${(checksum&0xFF).toString(16).padStart(2,'0')} stored@[${tapBlock.length-1}]=0x${tapBlock[tapBlock.length-1].toString(16).padStart(2,'0')} first4=[${Array.from(payload.slice(0,4)).map(b=>b.toString(16).padStart(2,'0')).join(',')}]`);
+
         // Simulate RET: pop return address from stack and jump to it.
         // Reset border to paper color (mirroring what 0x053F cleanup does).
         const retLo = this.read(this.cpu.SP & 0xFFFF);
@@ -530,7 +532,10 @@ class Spectrum48K {
         const block   = this.tape.blocks[this.tape.currentBlock];
         const tapFlag = block[0];
 
+        console.log(`[LOAD] expectedFlag=0x${expectedFlag.toString(16).padStart(2,'0')} tapFlag=0x${tapFlag.toString(16).padStart(2,'0')} blockIdx=${this.tape.currentBlock} blockLen=${block.length} IX=0x${destAddr.toString(16).padStart(4,'0')} DE=${length} CF=${this.cpu.F&1}`);
+
         if (tapFlag !== expectedFlag) {
+            console.log(`[LOAD] flag mismatch → simRet(false)`);
             simRet(false);
             return;
         }
@@ -542,6 +547,7 @@ class Spectrum48K {
         let chk = tapFlag;
         for (let i = 1; i < block.length - 1; i++) chk ^= block[i];
         const checksumOk = (chk === block[block.length - 1]);
+        console.log(`[LOAD] dataLen=${dataLen} computed_chk=0x${(chk&0xff).toString(16).padStart(2,'0')} stored_chk=0x${block[block.length-1].toString(16).padStart(2,'0')} ok=${checksumOk}`);
 
         // Copy data into destination memory (load mode only)
         if (doLoad) {
