@@ -461,7 +461,6 @@ class Spectrum48K {
         tapBlock[tapBlock.length - 1] = checksum & 0xFF;
         this._tapBuffer.push(tapBlock);
 
-        console.log(`[SAVE] flag=0x${flag.toString(16).padStart(2,'0')} IX=0x${startAddr.toString(16).padStart(4,'0')} DE=${length} blockLen=${blockLen} tapBlockLen=${tapBlock.length} checksum=0x${(checksum&0xFF).toString(16).padStart(2,'0')} stored@[${tapBlock.length-1}]=0x${tapBlock[tapBlock.length-1].toString(16).padStart(2,'0')} first4=[${Array.from(payload.slice(0,4)).map(b=>b.toString(16).padStart(2,'0')).join(',')}]`);
 
         // Simulate RET: pop return address from stack and jump to it.
         // Reset border to paper color (mirroring what 0x053F cleanup does).
@@ -529,25 +528,30 @@ class Spectrum48K {
             this.cpu.PC = lo | (hi << 8);
         };
 
-        const block   = this.tape.blocks[this.tape.currentBlock];
-        const tapFlag = block[0];
-
-        console.log(`[LOAD] expectedFlag=0x${expectedFlag.toString(16).padStart(2,'0')} tapFlag=0x${tapFlag.toString(16).padStart(2,'0')} blockIdx=${this.tape.currentBlock} blockLen=${block.length} IX=0x${destAddr.toString(16).padStart(4,'0')} DE=${length} CF=${this.cpu.F&1}`);
-
-        if (tapFlag !== expectedFlag) {
-            console.log(`[LOAD] flag mismatch → simRet(false)`);
+        // The state machine's currentBlock may lag behind (e.g. if the real LD-BYTES
+        // loaded the header via tape timing while currentBlock was still 0, and the
+        // 1-second inter-block pause hasn't elapsed yet).  Scan forward to find the
+        // first tape block whose flag matches what the ROM expects.
+        let blockIdx = this.tape.currentBlock;
+        while (blockIdx < this.tape.blocks.length &&
+               this.tape.blocks[blockIdx][0] !== expectedFlag) {
+            blockIdx++;
+        }
+        if (blockIdx >= this.tape.blocks.length) {
             simRet(false);
             return;
         }
+        this.tape.currentBlock = blockIdx;
+
+        const block   = this.tape.blocks[this.tape.currentBlock];
 
         // block layout: [flag, data..., checksum]
         const dataLen = block.length - 2;   // bytes between flag and checksum
 
         // Verify checksum: XOR of flag + all data bytes must equal last byte
-        let chk = tapFlag;
+        let chk = block[0];
         for (let i = 1; i < block.length - 1; i++) chk ^= block[i];
         const checksumOk = (chk === block[block.length - 1]);
-        console.log(`[LOAD] dataLen=${dataLen} computed_chk=0x${(chk&0xff).toString(16).padStart(2,'0')} stored_chk=0x${block[block.length-1].toString(16).padStart(2,'0')} ok=${checksumOk}`);
 
         // Copy data into destination memory (load mode only)
         if (doLoad) {
@@ -562,9 +566,11 @@ class Spectrum48K {
         if (this.tape.currentBlock < this.tape.blocks.length) {
             this.tape._initBlock();
         } else {
-            this.tape.playing = false;
-            this.tape._state  = 6;  // ST_END
+            this.tape._state = 6;  // ST_END
         }
+        // Stop the state machine so it cannot advance currentBlock independently
+        // (prevents double-advance if the real LD-BYTES was also running in parallel)
+        this.tape.playing = false;
 
         simRet(checksumOk);
     }
