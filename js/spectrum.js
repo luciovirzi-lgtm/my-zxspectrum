@@ -193,36 +193,45 @@ class Spectrum48K {
     }
 
     initAudio() {
-        try {
-            this.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        // AudioContext is created lazily on the first user gesture to comply
+        // with browser autoplay policy and avoid console warnings.
+        this.audioCtx = null;
+        this.gainNode = null;
+        this.filterNode = null;
+        this.audioSampleRate = 44100;
+        this.samplesPerFrame = Math.round(44100 / 50);
 
-            // Low-pass filter at ~8kHz to simulate cassette/speaker bandwidth
-            this.filterNode = this.audioCtx.createBiquadFilter();
-            this.filterNode.type = 'lowpass';
-            this.filterNode.frequency.value = 8000;
-            this.filterNode.Q.value = 0.5;
+        const unlock = () => {
+            if (this.audioCtx) return; // already created
+            try {
+                this.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
 
-            this.gainNode = this.audioCtx.createGain();
-            this.gainNode.gain.value = 0.4;
+                this.filterNode = this.audioCtx.createBiquadFilter();
+                this.filterNode.type = 'lowpass';
+                this.filterNode.frequency.value = 8000;
+                this.filterNode.Q.value = 0.5;
 
-            this.filterNode.connect(this.gainNode);
-            this.gainNode.connect(this.audioCtx.destination);
+                this.gainNode = this.audioCtx.createGain();
+                this.gainNode.gain.value = 0.4;
 
-            this.audioSampleRate = this.audioCtx.sampleRate;
-            this.samplesPerFrame = Math.round(this.audioSampleRate / 50);
-        } catch (e) {
-            console.log('Web Audio API not available:', e.message);
-            this.audioCtx = null;
-        }
+                this.filterNode.connect(this.gainNode);
+                this.gainNode.connect(this.audioCtx.destination);
+
+                this.audioSampleRate = this.audioCtx.sampleRate;
+                this.samplesPerFrame = Math.round(this.audioSampleRate / 50);
+                this.audioScheduledUntil = 0;
+            } catch (e) {
+                console.log('Web Audio API not available:', e.message);
+            }
+        };
+
+        document.addEventListener('keydown', unlock);
+        document.addEventListener('click',   unlock);
+        document.addEventListener('touchstart', unlock);
     }
 
     renderAudio() {
         if (!this.audioCtx || !this.filterNode) return;
-
-        // Resume if suspended (browser autoplay policy)
-        if (this.audioCtx.state === 'suspended') {
-            this.audioCtx.resume().catch(() => {});
-        }
 
         const now = this.audioCtx.currentTime;
         if (this.audioScheduledUntil < now) {
