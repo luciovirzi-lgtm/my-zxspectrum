@@ -200,7 +200,7 @@
             <h4>&#128190; Cassette (file .TAP)</h4>
             <ul>
                 <li>Carica un file <code>.TAP</code> nel player con il pulsante &#9167; (eject), poi premi <strong>Play</strong>.</li>
-                <li>Sul Spectrum digita <code>LOAD ""</code> e premi <kbd>Enter</kbd> per avviare il caricamento.</li>
+                <li>Sullo Spectrum digita <code>LOAD ""</code> e premi <kbd>Enter</kbd> per avviare il caricamento.</li>
                 <li>Con <strong>⚡ Fast Load</strong> attivo il caricamento è istantaneo; disattivalo per il timing reale (suono del nastro).</li>
                 <li>Per salvare un programma BASIC usa <code>SAVE "nome"</code>: il file <code>.TAP</code> verrà scaricato automaticamente.</li>
             </ul>
@@ -1021,11 +1021,10 @@ document.getElementById('save-filename-input').addEventListener('keydown', (e) =
 document.getElementById('header-logo').addEventListener('click', () => {
     document.getElementById('about-modal').classList.add('open');
 });
-document.getElementById('about-modal').addEventListener('click', () => {
-    document.getElementById('about-modal').classList.remove('open');
-});
-document.getElementById('about-dialog').addEventListener('click', (e) => {
-    e.stopPropagation();
+document.getElementById('about-modal').addEventListener('click', (e) => {
+    if (e.target.tagName !== 'A') {
+        document.getElementById('about-modal').classList.remove('open');
+    }
 });
 
 // ============================================================
