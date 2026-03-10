@@ -15,7 +15,6 @@
         <span class="fps-display" id="fps-counter">FPS: --</span>
         <button class="header-btn" id="btn-keymap">&#9000; Keyboard Mapping</button>
         <button class="header-btn" id="btn-reset">&#9654; RESET</button>
-        <button class="header-btn" id="btn-nmi">NMI</button>
         <label class="header-btn" for="rom-file-input" id="btn-load-rom">&#128190; CARICA ROM</label>
         <input type="file" id="rom-file-input" accept=".rom,.bin">
     </div>
@@ -486,12 +485,6 @@ document.getElementById('btn-reset').addEventListener('click', () => {
     if (spectrum) {
         spectrum.reset();
         if (!spectrum.running) spectrum.start();
-    }
-});
-
-document.getElementById('btn-nmi').addEventListener('click', () => {
-    if (spectrum) {
-        spectrum.cpu.nmi();
     }
 });
 
