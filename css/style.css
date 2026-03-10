@@ -78,18 +78,47 @@ header {
     background: #f0f0f0;
     color: #222222;
     border: 1px solid #bbbbbb;
-    padding: 6px 14px;
+    padding: 6px 10px;
     border-radius: 4px;
     cursor: pointer;
     font-family: inherit;
-    font-size: 0.8rem;
+    font-size: 1rem;
     transition: all 0.2s;
+    position: relative;
 }
 
 .header-btn:hover {
     background: #e0e0e0;
     border-color: #888888;
     color: #000000;
+}
+
+/* Tooltip su hover */
+.header-btn[title]:hover::after {
+    content: attr(title);
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 50%;
+    transform: translateX(-50%);
+    background: #222;
+    color: #fff;
+    font-size: 0.72rem;
+    white-space: nowrap;
+    padding: 3px 8px;
+    border-radius: 4px;
+    pointer-events: none;
+    z-index: 100;
+}
+.header-btn[title]:hover::before {
+    content: '';
+    position: absolute;
+    top: calc(100% + 1px);
+    left: 50%;
+    transform: translateX(-50%);
+    border: 5px solid transparent;
+    border-bottom-color: #222;
+    pointer-events: none;
+    z-index: 100;
 }
 
 .fps-display {
