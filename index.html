@@ -112,7 +112,7 @@
                 <button id="btn-tape-rewind" class="tape-btn-over" title="Riavvolgi" disabled></button>
                 <button id="btn-tape-play"   class="tape-btn-over" title="Play"      disabled></button>
                 <button id="btn-tape-stop"   class="tape-btn-over" title="Stop"      disabled></button>
-                <label  id="btn-tape-eject"  class="tape-btn-over" for="tap-file-input" title="Carica file .TAP"></label>
+                <button id="btn-tape-eject" class="tape-btn-over" title="Libreria / Carica .TAP"></button>
                 <input type="file" id="tap-file-input" accept=".tap,.TAP" style="display:none">
 
                 <!-- Elementi nascosti richiesti dal JS -->
@@ -175,6 +175,24 @@
             </label>
             <button id="keymap-export-btn" title="Esporta come file JSON">&#128228; Esporta JSON</button>
             <button id="keymap-close-btn">Chiudi</button>
+        </div>
+    </div>
+</div>
+
+<!-- Library modal -->
+<div id="library-modal">
+    <div id="library-dialog">
+        <div id="library-header">
+            <span>&#128252; Libreria Giochi</span>
+            <button id="library-close-x" title="Chiudi">&#x2715;</button>
+        </div>
+        <div id="library-list-wrap">
+            <ul id="library-list"></ul>
+            <div id="library-empty">Nessun gioco disponibile nella libreria.</div>
+        </div>
+        <div id="library-footer">
+            <label for="tap-file-input" id="library-btn-fs" class="library-btn">&#128194; Carica dal file system</label>
+            <button id="library-btn-load" class="library-btn primary" disabled>&#9654; Carica gioco</button>
         </div>
     </div>
 </div>
@@ -630,6 +648,90 @@ document.getElementById('tap-file-input').addEventListener('change', (e) => {
     };
     reader.readAsArrayBuffer(file);
 });
+
+// ============================================================
+// Library modal
+// ============================================================
+let libraryGames = [];
+let librarySelected = null;
+
+async function openLibrary() {
+    librarySelected = null;
+    document.getElementById('library-btn-load').disabled = true;
+
+    const list = document.getElementById('library-list');
+    const empty = document.getElementById('library-empty');
+    list.innerHTML = '';
+    empty.classList.remove('visible');
+
+    try {
+        const res = await fetch('tap/games.json?_=' + Date.now());
+        libraryGames = await res.json();
+    } catch(e) {
+        libraryGames = [];
+    }
+
+    if (libraryGames.length === 0) {
+        empty.classList.add('visible');
+    } else {
+        libraryGames.forEach((game, idx) => {
+            const li = document.createElement('li');
+            li.innerHTML = `<span class="game-icon">&#127918;</span>
+                            <span class="game-name">${game.name}</span>
+                            ${game.year ? `<span class="game-meta">${game.year}</span>` : ''}`;
+            li.addEventListener('click', () => {
+                list.querySelectorAll('li').forEach(el => el.classList.remove('selected'));
+                li.classList.add('selected');
+                librarySelected = game;
+                document.getElementById('library-btn-load').disabled = false;
+            });
+            li.addEventListener('dblclick', () => loadLibraryGame(game));
+            list.appendChild(li);
+        });
+    }
+
+    document.getElementById('library-modal').classList.add('open');
+}
+
+function closeLibrary() {
+    document.getElementById('library-modal').classList.remove('open');
+}
+
+async function loadLibraryGame(game) {
+    closeLibrary();
+    try {
+        const res = await fetch('tap/' + game.file);
+        if (!res.ok) throw new Error('File non trovato');
+        const buf = await res.arrayBuffer();
+        const count = tapePlayer.loadTAP(buf);
+        if (count > 0) {
+            const statusEl = document.getElementById('tape-status');
+            statusEl.className = 'tape-status success';
+            statusEl.textContent = `Caricato: ${game.name} (${count} blocchi)`;
+            document.getElementById('tape-display-name').textContent = game.name;
+            document.getElementById('status-tape').className = 'status-dot yellow';
+            document.getElementById('status-tape-text').textContent = 'Nastro: Pronto';
+            currentTapFilename = game.file;
+            applyGameMapping(game.file);
+            updateTapeUI();
+        } else {
+            showToast('Errore: file TAP non valido');
+        }
+    } catch(e) {
+        showToast('Errore nel caricamento: ' + e.message);
+    }
+}
+
+document.getElementById('btn-tape-eject').addEventListener('click', openLibrary);
+document.getElementById('library-close-x').addEventListener('click', closeLibrary);
+document.getElementById('library-modal').addEventListener('click', (e) => {
+    if (e.target === document.getElementById('library-modal')) closeLibrary();
+});
+document.getElementById('library-btn-load').addEventListener('click', () => {
+    if (librarySelected) loadLibraryGame(librarySelected);
+});
+// Close library when a file is picked from filesystem
+document.getElementById('tap-file-input').addEventListener('click', closeLibrary);
 
 // Update tape UI periodically
 setInterval(() => {

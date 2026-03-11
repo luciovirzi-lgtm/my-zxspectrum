@@ -3,3 +3,7 @@
 .DS_Store
 Thumbs.db
 *:Zone.Identifier
+
+# File TAP dei giochi (da aggiungere manualmente, non inclusi nel repo)
+tap/*.tap
+tap/*.TAP
