@@ -1,2 +1,6 @@
 [
+  { "name": "Flight Simulation", "file": "Flight Simulation.tap" },
+  { "name": "The Hobbit", "file": "HOBBIT.TAP" },
+  { "name": "Manic Miner", "file": "ManicMiner.TAP" },
+  { "name": "Sabre Wulf", "file": "Sabre Wulf (1984)(Ultimate Play The Game).tap", "year": 1984 }
 ]
